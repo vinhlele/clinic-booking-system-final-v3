@@ -22,7 +22,7 @@
 
 ---
 
-## 🕒 **2/12 – Testing Timeline (180 Minutes)**
+## 🕒 **2/12 – Testing Timeline **
 
 | Phase | Duration | Description |
 |:------|:----------|:------------|
@@ -37,7 +37,7 @@
 
 ---
 
-## ⚙️ **3/12 – Phase 1: Feature Analysis (15’)**
+## ⚙️ **3/12 – Phase 1: Feature Analysis **
 
 ### 🎯 Core Feature
 `AppointmentStatusService.changeStatus()` — manages appointment lifecycle transitions.
@@ -81,7 +81,7 @@
     - Cancelling completed appointment
 ---
 
-## 🧩 **5/12 – Phase 2: Test Case Design (20’)**
+## 🧩 **5/12 – Phase 2: Test Case Design **
 
 **Prompt Used:**
 > “Generate 15 test cases for `AppointmentStatusService.changeStatus()` including valid transitions and exception scenarios.”
@@ -110,7 +110,7 @@
 
 ---
 
-## 💻 **6/12 – Phase 3: Test Implementation (75’)**
+## 💻 **6/12 – Phase 3: Test Implementation **
 
 **Prompt Used:**
 > “Generate full JUnit 5 + Mockito test class for `AppointmentStatusService` with 15 test cases.  
@@ -161,7 +161,7 @@ void shouldThrowWhenCompleteWithoutPrescription() {
 
 ---
 
-## 🧰 **8/12 – Phase 4: Debugging (40’)**
+## 🧰 **8/12 – Phase 4: Debugging **
 
 | Issue | Resolution |
 |:-------|:------------|
@@ -174,7 +174,7 @@ void shouldThrowWhenCompleteWithoutPrescription() {
 
 ---
 
-## ⚡ **9/12 – Phase 5: Optimization & Mocking (15’)**
+## ⚡ **9/12 – Phase 5: Optimization & Mocking **
 
 ### 1️⃣ Coverage Optimization
 - Added missing paths: *reschedule* & *cancel-without-slot*
@@ -197,7 +197,7 @@ when(prescriptionRepo.existsByAppointmentId(1L))
 
 ---
 
-## 📚 **10/12 – Phase 6: Documentation & Demo (15’)**
+## 📚 **10/12 – Phase 6: Documentation & Demo **
 
 ### 📁 Folder Structure
 

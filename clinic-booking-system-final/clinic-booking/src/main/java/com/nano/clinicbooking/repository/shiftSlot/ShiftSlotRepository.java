@@ -1,4 +1,4 @@
-package com.nano.clinicbooking.repository;
+package com.nano.clinicbooking.repository.shiftSlot;
 
 import com.nano.clinicbooking.model.ShiftSlot;
 import com.nano.clinicbooking.enums.SlotStatus;

@@ -1,19 +1,17 @@
-package com.nano.clinicbooking.service.Appointment;
+package com.nano.clinicbooking.service.appointment;
 
 import com.nano.clinicbooking.dto.response.AppointmentDto;
 import com.nano.clinicbooking.enums.AppointmentStatus;
 import com.nano.clinicbooking.enums.SlotStatus;
 import com.nano.clinicbooking.exception.ResourceNotFoundException;
 import com.nano.clinicbooking.model.*;
-import com.nano.clinicbooking.repository.ShiftSlotRepository;
+import com.nano.clinicbooking.repository.shiftSlot.ShiftSlotRepository;
 import com.nano.clinicbooking.repository.appointment.*;
-import com.nano.clinicbooking.repository.doctor.*;
 import com.nano.clinicbooking.repository.prescription.PrescriptionRepository;
 import com.nano.clinicbooking.repository.search_user.*;
 import com.nano.clinicbooking.mocks.UserRepositoryMock;
 import com.nano.clinicbooking.mocks.SlotRepositoryMock;
 import com.nano.clinicbooking.mocks.PrescriptionRepositoryMock;
-import com.nano.clinicbooking.service.appointment.AppointmentStatusService;
 import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
