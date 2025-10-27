@@ -11,7 +11,7 @@ import com.nano.clinicbooking.model.DoctorShift;
 import com.nano.clinicbooking.model.ShiftSlot;
 import com.nano.clinicbooking.repository.doctor.DoctorRepository;
 import com.nano.clinicbooking.repository.doctor.DoctorShiftRepository;
-import com.nano.clinicbooking.repository.ShiftSlotRepository;
+import com.nano.clinicbooking.repository.shiftSlot.ShiftSlotRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
