@@ -87,6 +87,9 @@ export default function Register() {
           <p className="register-login">
             Đã có tài khoản? <Link to="/login">Đăng nhập</Link>
           </p>
+          <p className="register-login">
+            Đi đến trang cho <Link to="/admin/register-admin"><strong>Admin</strong></Link>
+          </p>
         </form>
       </div>
     </section>

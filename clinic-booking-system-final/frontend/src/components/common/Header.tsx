@@ -3,25 +3,28 @@ import NavDropdown from 'react-bootstrap/NavDropdown';
 import logo from '../../assets/logo.png';
 import '../../styles/header.css';
 import { useAuth } from '../../hooks/useAuth';
+import { useEffect, useState } from 'react';
+import { fetchSpecialties, type Specialty } from '../../api/specialty';
 
 
 export default function Header(){
   const headerClass = 'header';
   const { user, userType, isAuthenticated, logout } = useAuth();
+  const [specialties, setSpecialties] = useState<Specialty[]>([]);
+  const [loadingSpecs, setLoadingSpecs] = useState<boolean>(false);
+
+  useEffect(() => {
+    let alive = true;
+    setLoadingSpecs(true);
+    fetchSpecialties()
+      .then((sp) => { if (alive) setSpecialties(sp); })
+      .catch(() => { /* silent */ })
+      .finally(() => { if (alive) setLoadingSpecs(false); });
+    return () => { alive = false; };
+  }, []);
 
   const linkClass = ({isActive}:{isActive:boolean}) =>
     `navlink ${isActive ? 'active' : ''}`;
-
-  // const fetchSpecialties = async () => {
-  //   const res = await fetch('/api/specialties'); // trả về [{id,name,slug}]
-  //   if (!res.ok) return [];
-  //   return await res.json();
-  // };
-  // const fetchServices = async () => {
-  //   const res = await fetch('/api/services'); // trả về [{id,name,slug}]
-  //   if (!res.ok) return [];
-  //   return await res.json();
-  // };
 
   return (
     <header className={headerClass} role="banner">
@@ -33,12 +36,18 @@ export default function Header(){
         <nav className="nav" aria-label="Chính">
           <NavLink to="/" end className={linkClass}>Trang chủ</NavLink>
           <NavDropdown title="Chuyên khoa" id="specialty-dropdown">
-              <NavDropdown.Item href="/specialties/action3.1">Nội Tổng quát</NavDropdown.Item>
-              <NavDropdown.Item href="/specialties/action3.2">Hô hấp - Tim mạch</NavDropdown.Item>
-              <NavDropdown.Item href="/specialties/action3.3">Xét nghiệm</NavDropdown.Item>
-              <NavDropdown.Item href="/specialties/action3.4">Chẩn đoán hình ảnh</NavDropdown.Item>
-              <NavDropdown.Item href="/specialties/action3.4">Mắt – Tai mũi họng</NavDropdown.Item>
-            </NavDropdown>
+            {loadingSpecs && (
+              <NavDropdown.Item disabled>Đang tải...</NavDropdown.Item>
+            )}
+            {!loadingSpecs && specialties.length === 0 && (
+              <NavDropdown.Item disabled>Không có dữ liệu</NavDropdown.Item>
+            )}
+            {!loadingSpecs && specialties.map((s) => (
+              <NavDropdown.Item as={Link} to="/"  key={s.id}>
+                {s.name}
+              </NavDropdown.Item>
+            ))}
+          </NavDropdown>
 
           <NavLink to="/doctors" end className={linkClass}>Bác sĩ</NavLink>
             {/* <NavDropdown label="Dịch vụ" fetcher={fetchServices} /> */}

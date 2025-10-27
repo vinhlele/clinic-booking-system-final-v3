@@ -1,4 +1,4 @@
-import Banner from '../components/home/Banner';
+import Banner from '../../components/home/Banner';
 
 export default function Home(){
   return (

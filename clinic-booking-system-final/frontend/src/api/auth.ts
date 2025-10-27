@@ -3,7 +3,7 @@ import {http} from './http';
 export type LoginPayload = { email: string; password: string };
 export type LoginResponse = { token: string; user: { id: string; fullName: string; email: string; userType: string } };
 
-export type RegisterPayload = {
+export type RegistrationInput = {
   fullName: string;
   email: string;
   phoneNumber: string;
@@ -28,6 +28,7 @@ type BackendLoginResponse = {
   token: string;
 };
 
+
 export async function loginApi(payload: LoginPayload): Promise<LoginResponse> {
   const { data } = await http.post<ApiResponse<BackendLoginResponse>>('/auth/login', payload);
   
@@ -48,7 +49,7 @@ export async function loginApi(payload: LoginPayload): Promise<LoginResponse> {
   };
 }
 
-export async function registerApi(payload: RegisterPayload): Promise<RegisterResponse> {
+export async function registerApi(payload: RegistrationInput): Promise<RegisterResponse> {
   const { data } = await http.post<ApiResponse<{ id: number; email: string }>>('/auth/register', payload);
   
   const backendResponse = data.data;
@@ -57,4 +58,8 @@ export async function registerApi(payload: RegisterPayload): Promise<RegisterRes
     id: backendResponse.id.toString(),
     email: backendResponse.email
   };
+}
+
+export function registerAdminApi(payload: RegistrationInput) {
+  return http.post('/admin/register-admin', payload);
 }
