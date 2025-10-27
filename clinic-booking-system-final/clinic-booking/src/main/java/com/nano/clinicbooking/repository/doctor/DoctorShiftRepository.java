@@ -1,6 +1,7 @@
 package com.nano.clinicbooking.repository.doctor;
 
 import com.nano.clinicbooking.model.DoctorShift;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.time.LocalDate;
@@ -14,5 +15,7 @@ public interface DoctorShiftRepository extends JpaRepository<DoctorShift, Long> 
 
     List<DoctorShift> findByDate(LocalDate date);
 
+    @EntityGraph(attributePaths = {"doctor", "doctor.specialty"})
+    List<DoctorShift> findByDateBetween(LocalDate start, LocalDate end);
 }
 

@@ -17,6 +17,7 @@ public class UserDto {
 
     @Transient
     private String specialization;
+    private String degree;
     private String description;
     private String experience;
 

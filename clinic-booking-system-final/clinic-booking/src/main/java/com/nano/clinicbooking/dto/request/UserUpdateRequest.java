@@ -15,4 +15,7 @@ public class UserUpdateRequest {
     private String experience;
     private String degree;
 
+    // Thêm field specialtyId để update specialty của doctor
+    private Long specialtyId;
+
 }

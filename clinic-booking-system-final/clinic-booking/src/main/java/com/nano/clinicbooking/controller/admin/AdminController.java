@@ -3,7 +3,9 @@ package com.nano.clinicbooking.controller.admin;
 import com.nano.clinicbooking.dto.response.UserDto;
 import com.nano.clinicbooking.model.Doctor;
 import com.nano.clinicbooking.model.Receptionist;
+import com.nano.clinicbooking.model.Specialty;
 import com.nano.clinicbooking.model.User;
+import com.nano.clinicbooking.repository.SpecialtyRepository;
 import com.nano.clinicbooking.repository.doctor.DoctorRepository;
 import com.nano.clinicbooking.repository.receptionist.ReceptionistRepository;
 import com.nano.clinicbooking.dto.request.RegistrationRequest;
@@ -32,6 +34,7 @@ public class AdminController {
     private final DoctorService doctorService;
     private final PatientService patientService;
     private final ReceptionistService receptionistService;
+    private final SpecialtyRepository specialtyRepo;
 
     @PostMapping("/register-admin")
     public ResponseEntity<ApiResponse> registerAdmin(@RequestBody RegistrationRequest req) {
@@ -82,6 +85,12 @@ public class AdminController {
         if (req.getExperience() != null) doctor.setExperience(req.getExperience());
         if (req.getDescription() != null) doctor.setDescription(req.getDescription());
 
+        // Update specialty if provided
+        if (req.getSpecialtyId() != null) {
+            Specialty specialty = specialtyRepo.findById(req.getSpecialtyId())
+                    .orElseThrow(() -> new RuntimeException("Specialty not found"));
+            doctor.setSpecialty(specialty);
+        }
         doctorRepo.save(doctor);
         return ResponseEntity.ok(new ApiResponse("Doctor updated successfully", doctor));
     }

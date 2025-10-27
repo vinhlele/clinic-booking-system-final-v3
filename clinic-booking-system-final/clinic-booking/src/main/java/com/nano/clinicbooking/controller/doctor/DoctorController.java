@@ -28,10 +28,16 @@ public class DoctorController {
             DoctorDto dto = new DoctorDto();
             dto.setId(d.getId());
             dto.setFullName(d.getFullName());
+            dto.setEmail(d.getEmail());
+            dto.setPhoneNumber(d.getPhoneNumber());
+            dto.setGender(d.getGender());
             dto.setDegree(d.getDegree());
             dto.setDescription(d.getDescription());
             dto.setExperience(d.getExperience());
-            dto.setSpecialtyName(d.getSpecialty()!=null?d.getSpecialty().getName():null);
+            if (d.getSpecialty() != null) {
+                dto.setSpecialtyId(d.getSpecialty().getId());
+                dto.setSpecialtyName(d.getSpecialty().getName());
+            }
             return dto;
         }).toList();
         return ResponseEntity.ok(new ApiResponse("Doctors by specialty", dtos));
@@ -44,10 +50,16 @@ public class DoctorController {
         DoctorDto dto = new DoctorDto();
         dto.setId(d.getId());
         dto.setFullName(d.getFullName());
+        dto.setEmail(d.getEmail());
+        dto.setPhoneNumber(d.getPhoneNumber());
+        dto.setGender(d.getGender());
         dto.setDegree(d.getDegree());
         dto.setDescription(d.getDescription());
         dto.setExperience(d.getExperience());
-        dto.setSpecialtyName(d.getSpecialty()!=null?d.getSpecialty().getName():null);
+        if (d.getSpecialty() != null) {
+            dto.setSpecialtyId(d.getSpecialty().getId());
+            dto.setSpecialtyName(d.getSpecialty().getName());
+        }
         return ResponseEntity.ok(new ApiResponse("Doctor detail", dto));
     }
 

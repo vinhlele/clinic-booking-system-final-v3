@@ -1,8 +1,10 @@
 package com.nano.clinicbooking.controller.doctor;
 
 import com.nano.clinicbooking.dto.response.DoctorShiftDto;
+import com.nano.clinicbooking.model.Doctor;
 import com.nano.clinicbooking.model.DoctorShift;
 import com.nano.clinicbooking.dto.response.ApiResponse;
+import com.nano.clinicbooking.repository.doctor.DoctorShiftRepository;
 import com.nano.clinicbooking.service.doctorshift.IDoctorShiftService;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
@@ -20,6 +22,7 @@ import java.util.List;
 public class DoctorShiftController {
 
     private final IDoctorShiftService shiftService;
+    private final DoctorShiftRepository shiftRepo;
 
     @PreAuthorize("hasAuthority('Doctor')")
     @PostMapping("/create")
@@ -85,6 +88,28 @@ public class DoctorShiftController {
 
         List<DoctorShiftDto> list = shiftService.getAllShiftsByDate(date);
         return ResponseEntity.ok(new ApiResponse("Shifts for all doctors on " + date, list));
+    }
+
+    @PreAuthorize("hasAuthority('Admin')")
+    @GetMapping("/admin/week")
+    public ResponseEntity<ApiResponse> getShiftsInWeek(@RequestParam String start,
+                                                       @RequestParam String end) {
+        LocalDate s = LocalDate.parse(start);
+        LocalDate e = LocalDate.parse(end);
+        List<DoctorShift> list = shiftRepo.findByDateBetween(s, e);
+        record ShiftAdminDto(Long id, String date, String shiftType, Long doctorId, String doctorName, String specialtyName) {}
+        List<ShiftAdminDto> dtos = list.stream().map(shift -> {
+            Doctor d = shift.getDoctor();
+            return new ShiftAdminDto(
+                    shift.getId(),
+                    shift.getDate().toString(),
+                    shift.getShift().name(),
+                    d!=null? d.getId(): null,
+                    d!=null? d.getFullName(): null,
+                    (d!=null && d.getSpecialty()!=null)? d.getSpecialty().getName(): null
+            );
+        }).toList();
+        return ResponseEntity.ok(new ApiResponse("Shifts in week", dtos));
     }
 
 
