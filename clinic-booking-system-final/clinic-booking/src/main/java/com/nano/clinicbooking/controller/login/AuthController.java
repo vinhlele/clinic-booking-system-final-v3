@@ -6,6 +6,7 @@ import com.nano.clinicbooking.dto.request.LoginRequest;
 import com.nano.clinicbooking.dto.request.RegistrationRequest;
 import com.nano.clinicbooking.dto.response.ApiResponse;
 import com.nano.clinicbooking.security.JwtService;
+import com.nano.clinicbooking.service.email.AiEmailService;
 import com.nano.clinicbooking.service.user.UserService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -24,7 +25,7 @@ public class AuthController {
     private final JwtService jwtService;
     private final UserService userService;
     private final PasswordEncoder passwordEncoder;
-
+    private final AiEmailService aiEmailService;//MOI THEM
     // 🟢 1️⃣ Đăng ký bệnh nhân (Public)
     // Mặc định userType = "Patient"
     @PostMapping("/register")
@@ -32,6 +33,8 @@ public class AuthController {
         try {
             request.setUserType("Patient");
             User user = userService.register(request);
+            // ✅ Gửi email tự động (AI tạo nội dung)
+            aiEmailService.sendRegisterSuccessEmail(user);
             return ResponseEntity.ok(new ApiResponse("Patient registered successfully", user));
         } catch (Exception e) {
             return ResponseEntity.internalServerError()
