@@ -1,7 +1,7 @@
 import { Nav } from "react-bootstrap";
 import { NavLink } from "react-router-dom";
-import "../../styles/layouts.css";
-import logo from '../../assets/logo.png';
+import "../../../styles/layouts.css";
+import logo from '../../../assets/logo.png';
 
 const Icon = {
     overview: (<svg width="18" height="18" viewBox="0 0 24 24"><path d="M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z" fill="currentColor"/></svg>),
@@ -35,7 +35,7 @@ export default function AdminSidebar() {
             <span className="icon">{Icon.overview}</span>
             Overview
           </Nav.Link>
-          <Nav.Link as={NavLink} to="/doctors" className="item">
+          <Nav.Link as={NavLink} to="/admin/doctors" className="item">
             <span className="icon">{Icon.doctor}</span>
             Doctor
           </Nav.Link>
@@ -43,11 +43,11 @@ export default function AdminSidebar() {
             <span className="icon">{Icon.event}</span>
             Shift
           </Nav.Link>
-          <Nav.Link as={NavLink} to="/receptionists/all" className="item">
+          <Nav.Link as={NavLink} to="/admin/receptionists" className="item">
             <span className="icon">{Icon.staff}</span>
             Receptionist
           </Nav.Link>
-          <Nav.Link as={NavLink} to="/specialties/all" className="item">
+          <Nav.Link as={NavLink} to="/admin/specialties" className="item">
             <span className="icon">{Icon.tag}</span>
             Specialties
           </Nav.Link>

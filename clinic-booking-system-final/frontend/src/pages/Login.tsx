@@ -36,7 +36,10 @@ export default function Login() {
         navigate("/users/me", { replace: true });
       } else if (role === "Doctor") {
         showSuccess('Đăng nhập thành công!');
-        navigate("/doctors/dashboard", { replace: true });
+        navigate("/doctor/dashboard", { replace: true });
+      } else if (role === "Receptionist") {
+        showSuccess('Đăng nhập thành công!');
+        navigate("/receptionist/dashboard", { replace: true });
       } else {
         showSuccess('Đăng nhập thành công!');
         navigate("/", { replace: true });

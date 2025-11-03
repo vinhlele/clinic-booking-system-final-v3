@@ -10,6 +10,15 @@ export type DoctorShift = {
   endTime?: string;
   maxPatients?: number;
   note?: string;
+  doctorId?: number;
+  doctorName?: string;
+  slots?: Array<{
+    id: number;
+    startTime: string;
+    endTime: string;
+    status: string;
+    slotNumber?: number;
+  }>;
 };
 
 export type AdminShift = {
@@ -55,6 +64,18 @@ export async function createShift(payload: CreateShiftPayload): Promise<number |
 export async function fetchShiftsInWeek(startISO: string, endISO: string): Promise<AdminShift[]> {
   const res = await http.get(`/shifts/admin/week?start=${encodeURIComponent(startISO)}&end=${encodeURIComponent(endISO)}`);
   return pickArray<AdminShift>(res.data);
+}
+
+/** GET /api/v1/shifts/by-doctor/{doctorId}?date=YYYY-MM-DD */
+export async function fetchShiftsByDoctorAndDate(doctorId: number | string, dateISO: string): Promise<DoctorShift[]> {
+  const res = await http.get(`/shifts/by-doctor/${doctorId}?date=${encodeURIComponent(dateISO)}`);
+  return pickArray<DoctorShift>(res.data);
+}
+
+/** GET /api/v1/shifts/by-date?date=YYYY-MM-DD - Lấy tất cả shifts trong ngày (Receptionist/Admin) */
+export async function fetchAllShiftsByDate(dateISO: string): Promise<DoctorShift[]> {
+  const res = await http.get(`/shifts/by-date?date=${encodeURIComponent(dateISO)}`);
+  return pickArray<DoctorShift>(res.data);
 }
 
 

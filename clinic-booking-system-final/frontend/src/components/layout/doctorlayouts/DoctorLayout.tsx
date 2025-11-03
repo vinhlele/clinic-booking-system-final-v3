@@ -1,14 +1,11 @@
-// src/layouts/admin/AdminLayout.tsx
-import { Container } from "react-bootstrap";
 import { Outlet } from "react-router-dom";
-import AdminSidebar from "./AdminSidebar";
-import AdminTopbar from "./AdminTopbar";
-import "../../styles/layouts.css";
+import DoctorSidebar from "./DoctorSidebar";
+import AdminTopbar from "../adminlayouts/AdminTopbar";
+import { Container } from "react-bootstrap";
+import "../../../styles/layouts.css";
 
-export default function AdminLayout() {
-  const userName =
-    JSON.parse(localStorage.getItem("user") || "{}")?.fullName || "Administrator";
-
+export default function DoctorLayout() {
+  const userName = JSON.parse(localStorage.getItem("user") || "{}").fullName || "Doctor";
   const onLogout = () => {
     localStorage.removeItem("access_token");
     localStorage.removeItem("user");
@@ -17,7 +14,7 @@ export default function AdminLayout() {
 
   return (
     <div className="admin-wrap admin-theme">
-      <AdminSidebar />
+      <DoctorSidebar />
       <main className="admin-main">
         <AdminTopbar userName={userName} onLogout={onLogout} />
         <div className="admin-body">
@@ -29,3 +26,5 @@ export default function AdminLayout() {
     </div>
   );
 }
+
+
