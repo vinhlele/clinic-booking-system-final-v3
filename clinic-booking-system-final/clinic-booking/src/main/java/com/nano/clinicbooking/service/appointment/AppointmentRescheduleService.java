@@ -11,7 +11,6 @@ import com.nano.clinicbooking.repository.appointment.AppointmentRepository;
 import com.nano.clinicbooking.repository.doctor.DoctorShiftRepository;
 import com.nano.clinicbooking.repository.ShiftSlotRepository;
 import lombok.RequiredArgsConstructor;
-import org.modelmapper.ModelMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,7 +21,7 @@ public class AppointmentRescheduleService {
     private final AppointmentRepository appointmentRepo;
     private final DoctorShiftRepository shiftRepo;
     private final ShiftSlotRepository slotRepo;
-    private final ModelMapper mapper;
+    private final AppointmentQueryService queryService;
 
     @Transactional
     public AppointmentDto rescheduleAppointment(Long appointmentId, Long newShiftId) {
@@ -32,25 +31,23 @@ public class AppointmentRescheduleService {
         DoctorShift newShift = shiftRepo.findById(newShiftId)
                 .orElseThrow(() -> new ResourceNotFoundException("Shift not found"));
 
-        // Giải phóng slot cũ
+        // Giải phóng slot cũ nếu có
         if (appointment.getSlot() != null) {
             ShiftSlot oldSlot = appointment.getSlot();
             oldSlot.setStatus(SlotStatus.AVAILABLE);
+            oldSlot.setAppointment(null);
             slotRepo.save(oldSlot);
         }
 
-        // Gán slot mới
-        ShiftSlot newSlot = slotRepo.findFirstByShiftIdAndStatusOrderBySlotNumberAsc(newShiftId, SlotStatus.AVAILABLE)
-                .orElseThrow(() -> new IllegalStateException("No available slot"));
-        newSlot.setStatus(SlotStatus.BOOKED);
-        newSlot.setAppointment(appointment);
-        slotRepo.save(newSlot);
-
+        // Chỉ gán shift mới, không gán slot
         appointment.setShift(newShift);
-        appointment.setSlot(newSlot);
+        appointment.setSlot(null);
+        // Cập nhật ngày và giờ từ shift mới (dùng startTime của shift)
+        appointment.setAppointmentDate(newShift.getDate());
+        appointment.setAppointmentTime(newShift.getStartTime());
         appointment.setStatus(AppointmentStatus.RESCHEDULED);
 
         appointmentRepo.save(appointment);
-        return mapper.map(appointment, AppointmentDto.class);
+        return queryService.mapToDto(appointment);
     }
 }

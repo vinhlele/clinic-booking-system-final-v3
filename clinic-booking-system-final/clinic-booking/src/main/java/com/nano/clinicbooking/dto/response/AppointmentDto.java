@@ -21,6 +21,7 @@ public class AppointmentDto {
 
     private String patientName;
     private String doctorName;
+    private Long doctorId; 
     private String specialtyName;
 
     private List<PatientInfoDto> patients;

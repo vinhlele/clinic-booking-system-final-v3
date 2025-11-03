@@ -70,7 +70,7 @@ public class DoctorShiftController {
     }
 
     // ✅ API 1: Lấy ca của bác sĩ theo ngày
-    @PreAuthorize("hasAnyAuthority('Doctor','Receptionist','Admin')")
+    @PreAuthorize("hasAnyAuthority('Doctor','Receptionist','Admin','Patient')")
     @GetMapping("/by-doctor/{doctorId}")
     public ResponseEntity<ApiResponse> getShiftsByDoctorAndDate(
             @PathVariable Long doctorId,

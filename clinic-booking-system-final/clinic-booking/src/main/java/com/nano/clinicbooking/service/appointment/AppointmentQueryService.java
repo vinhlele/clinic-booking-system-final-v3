@@ -20,17 +20,31 @@ public class AppointmentQueryService {
     private final AppointmentRepository appointmentRepo;
     private final ModelMapper mapper;
 
+    // Helper method to map Appointment to AppointmentDto with doctorId
+    // Made public so other services can reuse this mapping logic
+    public AppointmentDto mapToDto(Appointment appointment) {
+        AppointmentDto dto = mapper.map(appointment, AppointmentDto.class);
+        // Set doctorId if doctor exists
+        if (appointment.getDoctor() != null) {
+            dto.setDoctorId(appointment.getDoctor().getId());
+        } else if (appointment.getShift() != null && appointment.getShift().getDoctor() != null) {
+            // Fallback: get doctorId from shift
+            dto.setDoctorId(appointment.getShift().getDoctor().getId());
+        }
+        return dto;
+    }
+
     @Transactional(readOnly = true)
     public AppointmentDto getAppointmentById(Long id) {
         Appointment app = appointmentRepo.findWithAllById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Appointment not found"));
-        return mapper.map(app, AppointmentDto.class);
+        return mapToDto(app);
     }
 
     @Transactional(readOnly = true)
     public List<AppointmentDto> getAllAppointments() {
         return appointmentRepo.findAll()
-                .stream().map(a -> mapper.map(a, AppointmentDto.class))
+                .stream().map(this::mapToDto)
                 .toList();
     }
 
@@ -38,7 +52,7 @@ public class AppointmentQueryService {
     public List<AppointmentDto> getAppointmentsByStatusAndDate(String status, LocalDate date) {
         AppointmentStatus s = AppointmentStatus.valueOf(status.toUpperCase());
         return appointmentRepo.findByStatusAndAppointmentDate(s, date)
-                .stream().map(a -> mapper.map(a, AppointmentDto.class))
+                .stream().map(this::mapToDto)
                 .toList();
     }
 
@@ -46,42 +60,42 @@ public class AppointmentQueryService {
     public List<AppointmentDto> getAppointmentsByStatus(String status) {
         AppointmentStatus s = AppointmentStatus.valueOf(status.toUpperCase());
         return appointmentRepo.findByStatus(s)
-                .stream().map(a -> mapper.map(a, AppointmentDto.class))
+                .stream().map(this::mapToDto)
                 .toList();
     }
 
     @Transactional(readOnly = true)
     public List<AppointmentDto> getAppointmentsByDoctorAndDate(Long doctorId, LocalDate date) {
         return appointmentRepo.findByDoctorIdAndAppointmentDate(doctorId, date)
-                .stream().map(a -> mapper.map(a, AppointmentDto.class))
+                .stream().map(this::mapToDto)
                 .toList();
     }
 
     @Transactional(readOnly = true)
     public List<AppointmentDto> getAppointmentsByDoctorAndStatus(Long doctorId, AppointmentStatus status) {
         return appointmentRepo.findByDoctorIdAndStatus(doctorId, status)
-                .stream().map(a -> mapper.map(a, AppointmentDto.class))
+                .stream().map(this::mapToDto)
                 .toList();
     }
 
     @Transactional(readOnly = true)
     public List<AppointmentDto> getAppointmentsByShiftAndStatuses(Long shiftId, List<AppointmentStatus> statuses) {
         return appointmentRepo.findByShiftIdAndStatusIn(shiftId, statuses)
-                .stream().map(a -> mapper.map(a, AppointmentDto.class))
+                .stream().map(this::mapToDto)
                 .toList();
     }
 
     @Transactional(readOnly = true)
     public List<AppointmentDto> getAppointmentsByPatientAndStatuses(Long patientId, List<AppointmentStatus> statuses) {
         return appointmentRepo.findByPatientIdAndStatusIn(patientId, statuses)
-                .stream().map(a -> mapper.map(a, AppointmentDto.class))
+                .stream().map(this::mapToDto)
                 .toList();
     }
 
     @Transactional(readOnly = true)
     public List<AppointmentDto> getAppointmentsByDate(LocalDate date) {
         return appointmentRepo.findByAppointmentDate(date)
-                .stream().map(a -> mapper.map(a, AppointmentDto.class))
+                .stream().map(this::mapToDto)
                 .toList();
     }
 }
