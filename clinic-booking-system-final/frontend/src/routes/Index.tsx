@@ -19,7 +19,7 @@ import NotFound from '../components/errors/NotFound';
 import Forbidden from '../components/errors/Forbidden';
 
 //Trang admin
-import AdminLayout from '../components/adminlayouts/AdminLayout';
+import AdminLayout from '../components/layout/adminlayouts/AdminLayout';
 import AdminDashboard from '../pages/admin/AdminDashboard';
 import AdminDoctor from '../pages/admin/AdminDoctor';
 import AdminSpecialty from '../pages/admin/AdminSpecialty';
@@ -27,10 +27,17 @@ import AdminReceptionist from '../pages/admin/AdminReceptionist';
 import AdminCreateUser from '../pages/admin/AdminCreateUser';
 import AdminDoctorShifts from '../pages/admin/AdminDoctorShifts';
 //Trang doctor
-import DoctorLayout from '../components/doctorlayouts/DoctorLayout';
+import DoctorLayout from '../components/layout/doctorlayouts/DoctorLayout';
 import DoctorDashboard from '../pages/doctor/DoctorDashboard';
 import DoctorShifts from '../pages/doctor/DoctorShifts';
 import CreateShift from '../pages/doctor/CreateShift';
+import DoctorAppointment from '../pages/doctor/DoctorAppointment';
+import AddPrescription from '../pages/doctor/AddPrescription';
+//Trang receptionist
+import RecepLayout from '../components/layout/receplayouts/RecepLayout';
+import RecepShift from '../pages/receptionist/RecepShift';
+import RecepDashboard from '../pages/receptionist/RecepDashboard';
+import RecepAppointment from '../pages/receptionist/RecepAppointment';
 
 
 
@@ -44,13 +51,13 @@ export default function AppRoutes() {
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
         <Route path="/admin/register-admin" element={<RegisterAdmin />} />
-        <Route path="/appointment" element={<Appointment />} />
         <Route path="/oauth2/callback" element={<OAuth2Callback />} />
       
         {/* Patient-only */}
         <Route element={<RequireAuth />}>
           <Route element={<RequireRole allow={['Patient']} />}>
             <Route path="/users/me" element={<Profile />} />
+            <Route path="/appointment" element={<Appointment />} />
           </Route>
         </Route>
       </Route>
@@ -60,15 +67,15 @@ export default function AppRoutes() {
         <Route element={<RequireRole allow={['Admin']} />}>
           <Route element={<AdminLayout />}>
             <Route path="/admin/dashboard" element={<AdminDashboard/>} />
-            <Route path="/doctors" element={<AdminDoctor />} />
+            <Route path="/admin/doctors" element={<AdminDoctor />} />
             <Route path="/doctors/by-specialty/:specialtyId" element={<AdminDoctor />} />
             <Route path="/admin/create-user" element={<AdminCreateUser />} />
             <Route path="/doctors/:id" element={<AdminDoctor />} />
             <Route path="/update-doctor/:id" element={<AdminDoctor />} />
-            <Route path="/receptionists/all" element={<AdminReceptionist />} />
+            <Route path="/admin/receptionists" element={<AdminReceptionist />} />
             <Route path="/receptionists/:id" element={<AdminReceptionist />} />
             <Route path="/receptionists/update/:id" element={<AdminReceptionist />} />
-            <Route path="/specialties/all" element={<AdminSpecialty/>} />
+            <Route path="/admin/specialties" element={<AdminSpecialty/>} />
             <Route path="/specialties/create" element={<AdminSpecialty/>} />
             <Route path="/specialties/update/:id" element={<AdminSpecialty />} />
             <Route path="/admin/shifts" element={<AdminDoctorShifts />} />
@@ -80,12 +87,24 @@ export default function AppRoutes() {
       <Route element={<RequireAuth />}>
         <Route element={<RequireRole allow={['Doctor']} />}>
           <Route element={<DoctorLayout />}>
-            <Route path="/doctors/dashboard" element={<DoctorDashboard />} />
-            <Route path="/doctors/shifts" element={<DoctorShifts />} />
-            <Route path="/shifts/create" element={<CreateShift />} />
+            <Route path="/doctor/dashboard" element={<DoctorDashboard />} />
+            <Route path="/doctor/shifts" element={<DoctorShifts />} />
+            <Route path="/doctor/shift/create" element={<CreateShift />} />
             {/* Placeholder routes */}
-            <Route path="/doctors/appointments" element={<DoctorDashboard />} />
-            <Route path="/doctors/patients" element={<DoctorDashboard />} />
+            <Route path="/doctor/appointments" element={<DoctorAppointment />} />
+            <Route path="/doctor/appointment/:id/prescription" element={<AddPrescription />} />
+            <Route path="/doctor/patients" element={<DoctorDashboard />} />
+          </Route>
+        </Route>
+      </Route>
+
+      {/* Receptionist Area */}
+      <Route element={<RequireAuth />}>
+        <Route element={<RequireRole allow={['Receptionist']} />}>
+          <Route element={<RecepLayout />}>
+            <Route path="/receptionist/dashboard" element={<RecepDashboard />} />
+            <Route path="/receptionist/shift" element={<RecepShift />} />
+            <Route path="/receptionist/appointment" element={<RecepAppointment />} />
           </Route>
         </Route>
       </Route>

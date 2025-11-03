@@ -13,6 +13,7 @@ public class DoctorShiftDto {
     private Long id;
     private Long doctorId;
     private String doctorName;
+    private String specialtyName;
     private LocalDate date;
     private ShiftType shift;
     private LocalTime startTime;

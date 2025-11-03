@@ -34,4 +34,32 @@ public class PrescriptionService {
     public boolean hasPrescription(Long appointmentId) {
         return prescriptionRepo.existsByAppointmentId(appointmentId);
     }
+
+    @Transactional
+    public List<Prescription> createPrescriptions(Long appointmentId, List<Prescription> prescriptions) {
+        Appointment appointment = appointmentRepo.findById(appointmentId)
+                .orElseThrow(() -> new ResourceNotFoundException("Appointment not found"));
+        
+        prescriptions.forEach(prescription -> prescription.setAppointment(appointment));
+        return prescriptionRepo.saveAll(prescriptions);
+    }
+
+    @Transactional
+    public List<Prescription> updatePrescriptions(Long appointmentId, List<Prescription> prescriptions) {
+        Appointment appointment = appointmentRepo.findById(appointmentId)
+                .orElseThrow(() -> new ResourceNotFoundException("Appointment not found"));
+        
+        // Check if appointment is completed
+        if (appointment.getStatus() == com.nano.clinicbooking.enums.AppointmentStatus.COMPLETED) {
+            throw new IllegalStateException("Cannot update prescriptions for completed appointment");
+        }
+        
+        // Delete existing prescriptions for this appointment
+        List<Prescription> existing = prescriptionRepo.findByAppointmentId(appointmentId);
+        prescriptionRepo.deleteAll(existing);
+        
+        // Create new prescriptions
+        prescriptions.forEach(prescription -> prescription.setAppointment(appointment));
+        return prescriptionRepo.saveAll(prescriptions);
+    }
 }

@@ -1,11 +1,11 @@
 import { Outlet } from "react-router-dom";
-import DoctorSidebar from "./DoctorSidebar";
+import RecepSidebar from "./RecepSidebar";
 import AdminTopbar from "../adminlayouts/AdminTopbar";
 import { Container } from "react-bootstrap";
-import "../../styles/layouts.css";
+import "../../../styles/layouts.css";
 
-export default function DoctorLayout() {
-  const userName = JSON.parse(localStorage.getItem("user") || "{}").fullName || "Doctor";
+export default function RecepLayout() {
+  const userName = JSON.parse(localStorage.getItem("user") || "{}").fullName || "Receptionist";
   const onLogout = () => {
     localStorage.removeItem("access_token");
     localStorage.removeItem("user");
@@ -14,7 +14,7 @@ export default function DoctorLayout() {
 
   return (
     <div className="admin-wrap admin-theme">
-      <DoctorSidebar />
+      <RecepSidebar />
       <main className="admin-main">
         <AdminTopbar userName={userName} onLogout={onLogout} />
         <div className="admin-body">
@@ -26,5 +26,6 @@ export default function DoctorLayout() {
     </div>
   );
 }
+
 
 

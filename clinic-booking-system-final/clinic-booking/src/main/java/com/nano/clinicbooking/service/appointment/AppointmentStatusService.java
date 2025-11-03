@@ -11,7 +11,6 @@ import com.nano.clinicbooking.repository.prescription.PrescriptionRepository;
 import com.nano.clinicbooking.repository.search_user.UserRepository;
 import com.nano.clinicbooking.repository.shiftSlot.ShiftSlotRepository;
 import lombok.RequiredArgsConstructor;
-import org.modelmapper.ModelMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -26,7 +25,7 @@ public class AppointmentStatusService {
     private final UserRepository userRepo;
     private final ShiftSlotRepository slotRepo;
     private final PrescriptionRepository prescriptionRepo;
-    private final ModelMapper mapper;
+    private final AppointmentQueryService queryService;
 
     @Transactional
     public AppointmentDto changeStatus(Long appointmentId, AppointmentStatus newStatus, Long actorUserId) {
@@ -47,7 +46,7 @@ public class AppointmentStatusService {
         }
 
         appointmentRepo.save(appointment);
-        return mapper.map(appointment, AppointmentDto.class);
+        return queryService.mapToDto(appointment);
     }
 
     private void handleConfirm(Appointment appointment, Long actorUserId) {
@@ -64,8 +63,9 @@ public class AppointmentStatusService {
     }
 
     private void handleCheckIn(Appointment appointment) {
-        if (appointment.getStatus() != AppointmentStatus.CONFIRMED)
-            throw new IllegalStateException("Only confirmed appointments can check in");
+        if (appointment.getStatus() != AppointmentStatus.CONFIRMED 
+                && appointment.getStatus() != AppointmentStatus.RESCHEDULED)
+            throw new IllegalStateException("Only confirmed or rescheduled appointments can check in");
 
         appointment.setStatus(AppointmentStatus.CHECKED_IN);
         appointment.setCheckedIn(true);

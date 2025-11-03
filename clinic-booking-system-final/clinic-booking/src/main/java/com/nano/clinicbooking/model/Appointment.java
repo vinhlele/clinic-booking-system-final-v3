@@ -40,6 +40,7 @@ public class Appointment {
     private LocalDateTime createdAt;
 
     @Enumerated(EnumType.STRING)
+    @Column(length = 25)
     private AppointmentStatus status;
 
     @ManyToOne(fetch = FetchType.LAZY)

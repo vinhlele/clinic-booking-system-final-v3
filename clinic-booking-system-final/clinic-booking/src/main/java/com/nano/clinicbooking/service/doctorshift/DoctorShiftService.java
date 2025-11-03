@@ -123,6 +123,7 @@ public class DoctorShiftService implements IDoctorShiftService {
             dto.setId(shift.getId());
             dto.setDoctorId(shift.getDoctor().getId());
             dto.setDoctorName(shift.getDoctor().getFullName());
+            dto.setSpecialtyName(shift.getDoctor().getSpecialty() != null ? shift.getDoctor().getSpecialty().getName() : null);
             dto.setDate(shift.getDate());
             dto.setShift(shift.getShift());
             dto.setStartTime(shift.getStartTime());

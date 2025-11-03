@@ -2,6 +2,7 @@ package com.nano.clinicbooking.model;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.persistence.*;
+import jakarta.validation.constraints.NotBlank;
 import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
 import java.time.LocalDateTime;
@@ -15,7 +16,10 @@ public class Prescription {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @NotBlank(message = "Medicine name is required")
+    @Column(nullable = false)
     private String medicineName;
+    
     private String dosage;
     private String duration;
     private String instructions;

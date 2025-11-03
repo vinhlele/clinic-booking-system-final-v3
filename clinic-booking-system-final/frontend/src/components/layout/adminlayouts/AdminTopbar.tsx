@@ -1,6 +1,6 @@
 import { Navbar, Form, Button } from "react-bootstrap";
 import { useNavigate } from "react-router-dom";
-import "../../styles/layouts.css";
+import "../../../styles/layouts.css";
 
 type Props = {
   userName?: string;
