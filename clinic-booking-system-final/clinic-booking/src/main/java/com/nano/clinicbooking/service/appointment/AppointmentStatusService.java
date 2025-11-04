@@ -2,10 +2,13 @@ package com.nano.clinicbooking.service.appointment;
 
 import com.nano.clinicbooking.dto.response.AppointmentDto;
 import com.nano.clinicbooking.enums.AppointmentStatus;
+import com.nano.clinicbooking.enums.AppointmentType;
 import com.nano.clinicbooking.enums.SlotStatus;
 import com.nano.clinicbooking.exception.ResourceNotFoundException;
+import com.nano.clinicbooking.mapper.AppointmentMapper;
 import com.nano.clinicbooking.model.Appointment;
 import com.nano.clinicbooking.model.User;
+import com.nano.clinicbooking.repository.ShiftSlotRepository;
 import com.nano.clinicbooking.repository.appointment.AppointmentRepository;
 import com.nano.clinicbooking.repository.prescription.PrescriptionRepository;
 import com.nano.clinicbooking.repository.search_user.UserRepository;
@@ -16,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalTime;
 import java.util.Optional;
+import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
@@ -25,7 +29,7 @@ public class AppointmentStatusService {
     private final UserRepository userRepo;
     private final ShiftSlotRepository slotRepo;
     private final PrescriptionRepository prescriptionRepo;
-    private final AppointmentQueryService queryService;
+    private final AppointmentMapper appointmentMapper;
 
     @Transactional
     public AppointmentDto changeStatus(Long appointmentId, AppointmentStatus newStatus, Long actorUserId) {
@@ -46,7 +50,7 @@ public class AppointmentStatusService {
         }
 
         appointmentRepo.save(appointment);
-        return queryService.mapToDto(appointment);
+        return appointmentMapper.toDto(appointment);
     }
 
     private void handleConfirm(Appointment appointment, Long actorUserId) {
@@ -59,14 +63,18 @@ public class AppointmentStatusService {
             appointment.setConfirmedBy(actor);
         }
 
+        if (appointment.getType() == AppointmentType.ONLINE && appointment.getMeetingUrl() == null) {
+            String code = UUID.randomUUID().toString().substring(0, 8);
+            appointment.setJoinCode(code);
+            appointment.setMeetingUrl("https://meet.jit.si/clinic-" + code);
+        }
+
         appointment.setStatus(AppointmentStatus.CONFIRMED);
     }
 
     private void handleCheckIn(Appointment appointment) {
-        if (appointment.getStatus() != AppointmentStatus.CONFIRMED 
-                && appointment.getStatus() != AppointmentStatus.RESCHEDULED)
-            throw new IllegalStateException("Only confirmed or rescheduled appointments can check in");
-
+        if (appointment.getStatus() != AppointmentStatus.CONFIRMED)
+            throw new IllegalStateException("Only confirmed appointments can check in");
         appointment.setStatus(AppointmentStatus.CHECKED_IN);
         appointment.setCheckedIn(true);
     }
@@ -74,7 +82,6 @@ public class AppointmentStatusService {
     private void handleInProgress(Appointment appointment) {
         if (appointment.getStatus() != AppointmentStatus.CHECKED_IN)
             throw new IllegalStateException("Only checked-in appointments can start");
-
         appointment.setStatus(AppointmentStatus.IN_PROGRESS);
         appointment.setActualStartTime(LocalTime.now());
     }

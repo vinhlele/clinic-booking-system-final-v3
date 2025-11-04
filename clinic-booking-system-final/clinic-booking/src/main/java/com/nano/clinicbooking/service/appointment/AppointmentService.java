@@ -19,6 +19,8 @@ public class AppointmentService implements IAppointmentService {
     private final AppointmentQueryService queryService;
     private final AppointmentStatusService statusService;
     private final AppointmentRescheduleService rescheduleService;
+    private final AppointmentOnlineService onlineService;
+
 
     /** API cũ: Tạo cuộc hẹn **/
     @Override
@@ -98,4 +100,19 @@ public class AppointmentService implements IAppointmentService {
     public List<AppointmentDto> getAppointmentsByDate(LocalDate date) {
         return queryService.getAppointmentsByDate(date);
     }
+
+    @Override
+    @Transactional(readOnly = true)
+    public AppointmentDto getOnlineMeetingInfoForPatient(Long appointmentId, Long patientId) {
+        return onlineService.getOnlineMeetingInfoForPatient(appointmentId, patientId);
+    }
+
+    @Override
+    @Transactional
+    public AppointmentDto startOnlineConsultation(Long appointmentId) {
+        return onlineService.startOnlineConsultation(appointmentId);
+    }
+
+
+
 }

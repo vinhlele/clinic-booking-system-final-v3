@@ -1,5 +1,6 @@
 package com.nano.clinicbooking.dto.request;
 
+import com.nano.clinicbooking.enums.AppointmentType;
 import com.nano.clinicbooking.model.Appointment;
 import com.nano.clinicbooking.model.PatientInformation;
 import lombok.Getter;

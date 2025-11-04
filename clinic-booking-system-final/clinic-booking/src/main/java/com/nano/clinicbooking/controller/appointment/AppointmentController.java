@@ -64,6 +64,23 @@ public class  AppointmentController {
     }
 
 
+    // 👤 Bệnh nhân tham gia cuộc hẹn online
+    @PreAuthorize("hasAuthority('Patient')")
+    @GetMapping("/join-online/{id}")
+    public ResponseEntity<ApiResponse> joinOnlineMeeting(HttpServletRequest req, @PathVariable Long id) {
+        Long patientId = (Long) req.getAttribute("userId");
+        AppointmentDto dto = appointmentService.getOnlineMeetingInfoForPatient(id, patientId);
+        return ResponseEntity.ok(new ApiResponse("Join online meeting", dto));
+    }
+
+    // 👩‍⚕️ Bác sĩ bắt đầu buổi khám online
+    @PreAuthorize("hasAuthority('Doctor')")
+    @GetMapping("/start-online/{id}")
+    public ResponseEntity<ApiResponse> startOnlineMeeting(@PathVariable Long id) {
+        AppointmentDto dto = appointmentService.startOnlineConsultation(id);
+        return ResponseEntity.ok(new ApiResponse("Doctor started online consultation", dto));
+    }
+
 
 
     //Luong dat lich

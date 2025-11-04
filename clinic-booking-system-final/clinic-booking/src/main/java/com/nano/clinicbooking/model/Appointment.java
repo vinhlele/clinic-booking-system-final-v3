@@ -3,6 +3,7 @@ package com.nano.clinicbooking.model;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.nano.clinicbooking.enums.AppointmentStatus;
+import com.nano.clinicbooking.enums.AppointmentType;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
@@ -85,6 +86,14 @@ public class Appointment {
     private LocalTime actualStartTime;
     private LocalTime actualEndTime;
     private Boolean checkedIn = false;
+
+
+    @Enumerated(EnumType.STRING)
+    private AppointmentType type = AppointmentType.OFFLINE;
+
+    private String meetingUrl;  // Link Jitsi phòng khám online
+    private String joinCode;    // Mã join để bảo mật phòng
+
 
 
     public void generateAppointmentNo() {
