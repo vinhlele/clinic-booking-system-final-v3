@@ -46,4 +46,11 @@ public interface IAppointmentService {
     // 👨‍⚕️ Bác sĩ xem lịch hẹn của riêng mình trong ngày
     @Transactional(readOnly = true)
     List<AppointmentDto> getAppointmentsByDoctorAndDate(Long doctorId, LocalDate date);
+
+    @Transactional(readOnly = true)
+    AppointmentDto getOnlineMeetingInfoForPatient(Long appointmentId, Long patientId);
+
+    @Transactional
+    AppointmentDto startOnlineConsultation(Long appointmentId);
+
 }
