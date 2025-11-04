@@ -11,7 +11,7 @@ import com.nano.clinicbooking.model.DoctorShift;
 import com.nano.clinicbooking.model.ShiftSlot;
 import com.nano.clinicbooking.repository.doctor.DoctorRepository;
 import com.nano.clinicbooking.repository.doctor.DoctorShiftRepository;
-import com.nano.clinicbooking.repository.ShiftSlotRepository;
+import com.nano.clinicbooking.repository.shiftSlot.ShiftSlotRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -123,6 +123,7 @@ public class DoctorShiftService implements IDoctorShiftService {
             dto.setId(shift.getId());
             dto.setDoctorId(shift.getDoctor().getId());
             dto.setDoctorName(shift.getDoctor().getFullName());
+            dto.setSpecialtyName(shift.getDoctor().getSpecialty() != null ? shift.getDoctor().getSpecialty().getName() : null);
             dto.setDate(shift.getDate());
             dto.setShift(shift.getShift());
             dto.setStartTime(shift.getStartTime());

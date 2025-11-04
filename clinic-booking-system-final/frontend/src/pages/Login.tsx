@@ -25,8 +25,25 @@ export default function Login() {
     try {
       const res = await loginApi({ email, password });
       login(res.user, res.token);
-      showSuccess('Đăng nhập thành công!');
-      navigate('/', { replace: true });
+
+      const role = (res?.user?.userType || res?.user?.userType?.[0] || "").toString();
+
+      if (role === "Admin") {
+        showSuccess('Đăng nhập thành công!');
+        navigate("/admin/dashboard", { replace: true });
+      } else if (role === "Patient") {
+        showSuccess('Đăng nhập thành công!');
+        navigate("/users/me", { replace: true });
+      } else if (role === "Doctor") {
+        showSuccess('Đăng nhập thành công!');
+        navigate("/doctor/dashboard", { replace: true });
+      } else if (role === "Receptionist") {
+        showSuccess('Đăng nhập thành công!');
+        navigate("/receptionist/dashboard", { replace: true });
+      } else {
+        showSuccess('Đăng nhập thành công!');
+        navigate("/", { replace: true });
+      }
     } catch (err: unknown) {
       setError(getErrorMessage(err) || 'Đăng nhập thất bại');
       setFailedOnce(true);

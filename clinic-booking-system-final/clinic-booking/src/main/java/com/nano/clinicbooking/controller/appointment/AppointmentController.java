@@ -179,9 +179,9 @@ public class  AppointmentController {
     public ResponseEntity<ApiResponse> getAppointmentsByShift(@PathVariable Long shiftId) {
         List<AppointmentDto> list = appointmentService.getAppointmentsByShiftAndStatuses(
                 shiftId,
-                List.of(AppointmentStatus.CONFIRMED, AppointmentStatus.CHECKED_IN, AppointmentStatus.IN_PROGRESS)
+                List.of(AppointmentStatus.CONFIRMED, AppointmentStatus.CHECKED_IN, AppointmentStatus.IN_PROGRESS, AppointmentStatus.COMPLETED, AppointmentStatus.CANCELLED)
         );
-        return ResponseEntity.ok(new ApiResponse("Active appointments for this shift", list));
+        return ResponseEntity.ok(new ApiResponse("Appointments for this shift", list));
     }
 
 //Lễ tân

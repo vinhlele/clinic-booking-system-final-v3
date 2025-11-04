@@ -6,7 +6,7 @@ import com.nano.clinicbooking.enums.SlotStatus;
 import com.nano.clinicbooking.exception.ResourceNotFoundException;
 import com.nano.clinicbooking.mapper.AppointmentMapper;
 import com.nano.clinicbooking.model.*;
-import com.nano.clinicbooking.repository.ShiftSlotRepository;
+import com.nano.clinicbooking.repository.shiftSlot.ShiftSlotRepository;
 import com.nano.clinicbooking.repository.SpecialtyRepository;
 import com.nano.clinicbooking.repository.appointment.*;
 import com.nano.clinicbooking.repository.doctor.DoctorRepository;

@@ -2,6 +2,7 @@ package com.nano.clinicbooking.model;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.nano.clinicbooking.enums.ShiftStatus;
 import com.nano.clinicbooking.enums.ShiftType;
 import jakarta.persistence.*;
 import lombok.*;
@@ -47,6 +48,10 @@ public class DoctorShift {
 
     @OneToMany(mappedBy = "shift", cascade = CascadeType.ALL)
     private List<ShiftSlot> slots = new ArrayList<>();
+
+    //rạng thái của cái shift đó
+    @Enumerated(EnumType.STRING)
+    private ShiftStatus status = ShiftStatus.ACTIVE;
 
 
     @OneToMany(mappedBy="shift", fetch=FetchType.LAZY)

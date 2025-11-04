@@ -195,6 +195,7 @@
                 <configuration>
                     <includes>
                         <include>com/nano/clinicbooking/service/appointment/*</include>
+                        <include>com/nano/clinicbooking/service/doctorShiftCancelService/*</include>
                     </includes>
                     <excludes>
                         <exclude>**/controller/**</exclude>

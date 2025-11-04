@@ -29,6 +29,7 @@ public class DoctorService {
                     if (doctor.getSpecialty() != null) {
                         dto.setSpecialization(doctor.getSpecialty().getName());
                     }
+                    dto.setDegree(doctor.getDegree());
                     dto.setDescription(doctor.getDescription());
                     dto.setExperience(doctor.getExperience());
                     return dto;

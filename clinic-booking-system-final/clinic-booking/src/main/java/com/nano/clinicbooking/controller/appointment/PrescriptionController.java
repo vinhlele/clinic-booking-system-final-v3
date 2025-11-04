@@ -4,6 +4,7 @@ import com.nano.clinicbooking.dto.response.PrescriptionDto;
 import com.nano.clinicbooking.model.Prescription;
 import com.nano.clinicbooking.dto.response.ApiResponse;
 import com.nano.clinicbooking.service.prescription.PrescriptionService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -22,7 +23,7 @@ public class PrescriptionController {
     @PostMapping("/create/{appointmentId}")
     public ResponseEntity<ApiResponse> createPrescription(
             @PathVariable Long appointmentId,
-            @RequestBody Prescription body) {
+            @Valid @RequestBody Prescription body) {
 
         Prescription saved = prescriptionService.createPrescription(appointmentId, body);
 
@@ -57,5 +58,49 @@ public class PrescriptionController {
         return ResponseEntity.ok(new ApiResponse("Prescriptions for appointment", dtos));
     }
 
+    // Bác sĩ ghi nhiều đơn thuốc cho cuộc hẹn cùng lúc
+    @PreAuthorize("hasAuthority('Doctor')")
+    @PostMapping("/batch-create/{appointmentId}")
+    public ResponseEntity<ApiResponse> createPrescriptions(
+            @PathVariable Long appointmentId,
+            @Valid @RequestBody List<Prescription> prescriptions) {
 
+        List<Prescription> saved = prescriptionService.createPrescriptions(appointmentId, prescriptions);
+
+        // 🔸 Map sang DTO list
+        List<PrescriptionDto> dtos = saved.stream().map(p -> {
+            PrescriptionDto dto = new PrescriptionDto();
+            dto.setId(p.getId());
+            dto.setMedicineName(p.getMedicineName());
+            dto.setDosage(p.getDosage());
+            dto.setDuration(p.getDuration());
+            dto.setInstructions(p.getInstructions());
+            return dto;
+        }).toList();
+
+        return ResponseEntity.ok(new ApiResponse("Prescriptions created successfully", dtos));
+    }
+
+    // ✅ Bác sĩ cập nhật prescriptions cho cuộc hẹn (chỉ khi appointment chưa completed)
+    @PreAuthorize("hasAuthority('Doctor')")
+    @PutMapping("/update/{appointmentId}")
+    public ResponseEntity<ApiResponse> updatePrescriptions(
+            @PathVariable Long appointmentId,
+            @Valid @RequestBody List<Prescription> prescriptions) {
+
+        List<Prescription> saved = prescriptionService.updatePrescriptions(appointmentId, prescriptions);
+
+        // 🔸 Map sang DTO list
+        List<PrescriptionDto> dtos = saved.stream().map(p -> {
+            PrescriptionDto dto = new PrescriptionDto();
+            dto.setId(p.getId());
+            dto.setMedicineName(p.getMedicineName());
+            dto.setDosage(p.getDosage());
+            dto.setDuration(p.getDuration());
+            dto.setInstructions(p.getInstructions());
+            return dto;
+        }).toList();
+
+        return ResponseEntity.ok(new ApiResponse("Prescriptions updated successfully", dtos));
+    }
 }
