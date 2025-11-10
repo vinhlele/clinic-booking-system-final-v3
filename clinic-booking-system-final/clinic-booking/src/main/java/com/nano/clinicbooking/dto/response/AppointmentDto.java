@@ -1,6 +1,7 @@
 package com.nano.clinicbooking.dto.response;
 
 import com.nano.clinicbooking.enums.AppointmentStatus;
+import com.nano.clinicbooking.enums.AppointmentType;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -22,6 +23,10 @@ public class AppointmentDto {
     private String patientName;
     private String doctorName;
     private String specialtyName;
+
+    private String meetingUrl;
+    private String joinCode;
+    private AppointmentType type;
 
     private List<PatientInfoDto> patients;
 

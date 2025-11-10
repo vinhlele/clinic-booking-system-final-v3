@@ -1,5 +1,6 @@
 package com.nano.clinicbooking.repository.doctor;
 
+import com.nano.clinicbooking.enums.ShiftStatus;
 import com.nano.clinicbooking.model.DoctorShift;
 import org.springframework.data.jpa.repository.JpaRepository;
 
@@ -13,6 +14,8 @@ public interface DoctorShiftRepository extends JpaRepository<DoctorShift, Long> 
     List<DoctorShift> findByDoctorIdAndDate(Long doctorId, LocalDate date);
 
     List<DoctorShift> findByDate(LocalDate date);
+
+    List<DoctorShift> findByDoctorIdAndDateAndStatus(Long doctorId, LocalDate date, ShiftStatus status);
 
 }
 

@@ -64,6 +64,23 @@ public class  AppointmentController {
     }
 
 
+    // 👤 Bệnh nhân tham gia cuộc hẹn online
+    @PreAuthorize("hasAuthority('Patient')")
+    @GetMapping("/join-online/{id}")
+    public ResponseEntity<ApiResponse> joinOnlineMeeting(HttpServletRequest req, @PathVariable Long id) {
+        Long patientId = (Long) req.getAttribute("userId");
+        AppointmentDto dto = appointmentService.getOnlineMeetingInfoForPatient(id, patientId);
+        return ResponseEntity.ok(new ApiResponse("Join online meeting", dto));
+    }
+
+    // 👩‍⚕️ Bác sĩ bắt đầu buổi khám online
+    @PreAuthorize("hasAuthority('Doctor')")
+    @GetMapping("/start-online/{id}")
+    public ResponseEntity<ApiResponse> startOnlineMeeting(@PathVariable Long id) {
+        AppointmentDto dto = appointmentService.startOnlineConsultation(id);
+        return ResponseEntity.ok(new ApiResponse("Doctor started online consultation", dto));
+    }
+
 
 
     //Luong dat lich
@@ -167,7 +184,7 @@ public class  AppointmentController {
         return ResponseEntity.ok(new ApiResponse("Active appointments for this shift", list));
     }
 
-//Lễ tân
+    //Lễ tân
 // 🗓️ Lễ tân xem toàn bộ cuộc hẹn trong ngày
     @PreAuthorize("hasAnyAuthority('Admin','Receptionist')")
     @GetMapping("/by-date")
@@ -178,18 +195,16 @@ public class  AppointmentController {
         return ResponseEntity.ok(new ApiResponse("Appointments for " + date, list));
     }
 
-        // 👨‍⚕️ Bác sĩ xem lịch hẹn của mình trong ngày
-        @PreAuthorize("hasAnyAuthority('Receptionist','Admin')")
-        @GetMapping("/by-doctor/{doctorId}")
-        public ResponseEntity<ApiResponse> getAppointmentsByDoctorAndDate(
-                @PathVariable Long doctorId,
-                @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+    // 👨‍⚕️ Bác sĩ xem lịch hẹn của mình trong ngày
+    @PreAuthorize("hasAnyAuthority('Receptionist','Admin')")
+    @GetMapping("/by-doctor/{doctorId}")
+    public ResponseEntity<ApiResponse> getAppointmentsByDoctorAndDate(
+            @PathVariable Long doctorId,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
 
-            var list = appointmentService.getAppointmentsByDoctorAndDate(doctorId, date);
-            return ResponseEntity.ok(new ApiResponse("Appointments for doctor " + doctorId + " on " + date, list));
-        }
-
-
+        var list = appointmentService.getAppointmentsByDoctorAndDate(doctorId, date);
+        return ResponseEntity.ok(new ApiResponse("Appointments for doctor " + doctorId + " on " + date, list));
+    }
 
 
 
