@@ -35,6 +35,7 @@ public class AppointmentRescheduleService {
         if (appointment.getSlot() != null) {
             ShiftSlot oldSlot = appointment.getSlot();
             oldSlot.setStatus(SlotStatus.AVAILABLE);
+            oldSlot.setAppointment(null);
             slotRepo.save(oldSlot);
         }
 
@@ -45,7 +46,10 @@ public class AppointmentRescheduleService {
         slotRepo.save(newSlot);
 
         appointment.setShift(newShift);
-        appointment.setSlot(newSlot);
+        appointment.setSlot(null);
+        // Cập nhật ngày và giờ từ shift mới (dùng startTime của shift)
+        appointment.setAppointmentDate(newShift.getDate());
+        appointment.setAppointmentTime(newShift.getStartTime());
         appointment.setStatus(AppointmentStatus.RESCHEDULED);
 
         appointmentRepo.save(appointment);
