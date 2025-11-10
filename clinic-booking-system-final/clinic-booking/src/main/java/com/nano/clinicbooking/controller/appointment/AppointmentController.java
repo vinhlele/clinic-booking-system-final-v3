@@ -184,7 +184,7 @@ public class  AppointmentController {
         return ResponseEntity.ok(new ApiResponse("Appointments for this shift", list));
     }
 
-//Lễ tân
+    //Lễ tân
 // 🗓️ Lễ tân xem toàn bộ cuộc hẹn trong ngày
     @PreAuthorize("hasAnyAuthority('Admin','Receptionist')")
     @GetMapping("/by-date")
@@ -195,18 +195,16 @@ public class  AppointmentController {
         return ResponseEntity.ok(new ApiResponse("Appointments for " + date, list));
     }
 
-        // 👨‍⚕️ Bác sĩ xem lịch hẹn của mình trong ngày
-        @PreAuthorize("hasAnyAuthority('Receptionist','Admin')")
-        @GetMapping("/by-doctor/{doctorId}")
-        public ResponseEntity<ApiResponse> getAppointmentsByDoctorAndDate(
-                @PathVariable Long doctorId,
-                @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+    // 👨‍⚕️ Bác sĩ xem lịch hẹn của mình trong ngày
+    @PreAuthorize("hasAnyAuthority('Receptionist','Admin')")
+    @GetMapping("/by-doctor/{doctorId}")
+    public ResponseEntity<ApiResponse> getAppointmentsByDoctorAndDate(
+            @PathVariable Long doctorId,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
 
-            var list = appointmentService.getAppointmentsByDoctorAndDate(doctorId, date);
-            return ResponseEntity.ok(new ApiResponse("Appointments for doctor " + doctorId + " on " + date, list));
-        }
-
-
+        var list = appointmentService.getAppointmentsByDoctorAndDate(doctorId, date);
+        return ResponseEntity.ok(new ApiResponse("Appointments for doctor " + doctorId + " on " + date, list));
+    }
 
 
 

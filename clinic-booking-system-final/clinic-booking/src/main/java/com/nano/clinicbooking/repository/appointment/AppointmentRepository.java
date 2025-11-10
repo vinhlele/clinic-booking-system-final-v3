@@ -44,6 +44,8 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
     List<Appointment> findAllByAppointmentDateAndStatus(LocalDate date, AppointmentStatus status);
 
 
+    long countByShiftId(Long shiftId);
+
 
 }
 

@@ -1,5 +1,6 @@
 package com.nano.clinicbooking.repository.doctor;
 
+import com.nano.clinicbooking.enums.ShiftStatus;
 import com.nano.clinicbooking.model.DoctorShift;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -15,7 +16,7 @@ public interface DoctorShiftRepository extends JpaRepository<DoctorShift, Long> 
 
     List<DoctorShift> findByDate(LocalDate date);
 
-    @EntityGraph(attributePaths = {"doctor", "doctor.specialty"})
-    List<DoctorShift> findByDateBetween(LocalDate start, LocalDate end);
+    List<DoctorShift> findByDoctorIdAndDateAndStatus(Long doctorId, LocalDate date, ShiftStatus status);
+
 }
 
