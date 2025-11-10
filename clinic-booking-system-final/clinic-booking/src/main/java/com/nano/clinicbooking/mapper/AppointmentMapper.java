@@ -8,6 +8,7 @@ import com.nano.clinicbooking.model.PatientInformation;
 import com.nano.clinicbooking.model.Prescription;
 import org.springframework.stereotype.Component;
 
+import java.util.List;
 import java.util.stream.Collectors;
 
 @Component

@@ -27,6 +27,6 @@ public class ShiftSlot {
     @JoinColumn(name = "shift_id")
     private DoctorShift shift;
 
-    @OneToOne(mappedBy = "slot", cascade = CascadeType.ALL)
+    @OneToOne(mappedBy = "slot")
     private Appointment appointment;
 }

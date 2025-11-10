@@ -2,6 +2,7 @@ package com.nano.clinicbooking.repository.doctor;
 
 import com.nano.clinicbooking.enums.ShiftStatus;
 import com.nano.clinicbooking.model.DoctorShift;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.time.LocalDate;
