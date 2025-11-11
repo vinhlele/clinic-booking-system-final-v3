@@ -1,4 +1,4 @@
-package com.nano.clinicbooking.dto.request;
+package com.nano.clinicbooking.dto.request.groupheath;
 import lombok.*;
 
 

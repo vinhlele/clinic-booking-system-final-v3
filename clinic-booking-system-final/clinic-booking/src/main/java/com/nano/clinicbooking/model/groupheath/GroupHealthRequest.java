@@ -1,4 +1,4 @@
-package com.nano.clinicbooking.model;
+package com.nano.clinicbooking.model.groupheath;
 
 import jakarta.persistence.*;
 import lombok.*;

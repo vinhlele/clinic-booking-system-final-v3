@@ -1,4 +1,4 @@
-package com.nano.clinicbooking.dto.response;
+package com.nano.clinicbooking.dto.response.groupheath;
 import lombok.*;
 import java.time.LocalDate;
 import java.util.List;

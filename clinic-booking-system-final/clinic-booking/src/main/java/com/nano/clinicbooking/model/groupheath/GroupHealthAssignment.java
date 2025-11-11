@@ -1,6 +1,7 @@
-package com.nano.clinicbooking.model;
+package com.nano.clinicbooking.model.groupheath;
 
 
+import com.nano.clinicbooking.enums.ResultStatus;
 import com.nano.clinicbooking.model.*;
 import jakarta.persistence.*;
 import lombok.*;
@@ -33,4 +34,11 @@ public class GroupHealthAssignment {
 
     private Integer capacityAllocated;
     private String note;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "result_status")
+    private ResultStatus resultStatus; // NONE, UPLOADED, APPROVED, REJECTED
+
+    @Column(name = "result_file_path")
+    private String resultFilePath;
 }

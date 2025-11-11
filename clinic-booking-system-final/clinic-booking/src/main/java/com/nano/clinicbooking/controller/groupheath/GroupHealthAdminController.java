@@ -1,10 +1,10 @@
-package com.nano.clinicbooking.controller;
+package com.nano.clinicbooking.controller.groupheath;
 
 
-import com.nano.clinicbooking.dto.request.CapacitySplitRequest;
-import com.nano.clinicbooking.dto.request.GroupApproveRequest;
-import com.nano.clinicbooking.dto.response.CapacitySplitResponse;
-import com.nano.clinicbooking.dto.response.GroupApprovalSummaryResponse;
+import com.nano.clinicbooking.dto.request.groupheath.CapacitySplitRequest;
+import com.nano.clinicbooking.dto.request.groupheath.GroupApproveRequest;
+import com.nano.clinicbooking.dto.response.groupheath.CapacitySplitResponse;
+import com.nano.clinicbooking.dto.response.groupheath.GroupApprovalSummaryResponse;
 import com.nano.clinicbooking.service.grouphealth.GroupHealthApprovalService;
 import com.nano.clinicbooking.service.grouphealth.SplitExcelService;
 import lombok.RequiredArgsConstructor;
@@ -12,6 +12,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 
 
 @RestController
@@ -43,5 +44,22 @@ public class GroupHealthAdminController {
         CapacitySplitResponse res = splitService.splitAndSuggest(id, cap, order);
         return ResponseEntity.ok(res);
     }
+
+    // 🆕 Reject request
+    @PostMapping("/{id}/reject")
+    public ResponseEntity<GroupApprovalSummaryResponse> reject(
+            @PathVariable Long id,
+            @RequestBody(required = false) Map<String, String> body) {
+        String reason = body != null ? body.getOrDefault("reason", "No reason provided") : "No reason provided";
+        return ResponseEntity.ok(approvalService.reject(id, reason));
+    }
+
+    // ✅ Admin duyệt kết quả & đánh dấu COMPLETED
+    @PostMapping("/{id}/approve-results")
+    public ResponseEntity<GroupApprovalSummaryResponse> approveResults(
+            @PathVariable Long id) throws Exception {
+        return ResponseEntity.ok(approvalService.approveResultsAndSendToCustomer(id));
+    }
+
 
 }

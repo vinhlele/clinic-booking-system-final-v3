@@ -1,6 +1,6 @@
 package com.nano.clinicbooking.repository;
 
-import com.nano.clinicbooking.model.GroupHealthRequest;
+import com.nano.clinicbooking.model.groupheath.GroupHealthRequest;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
