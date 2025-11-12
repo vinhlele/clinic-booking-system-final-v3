@@ -22,8 +22,6 @@ import java.util.List;
 public class  AppointmentController {
 
     private final IAppointmentService appointmentService;
-
-
     @PreAuthorize("hasAnyAuthority('Patient','Admin')")
     @PostMapping("/create")
     public ResponseEntity<ApiResponse> create(HttpServletRequest req,

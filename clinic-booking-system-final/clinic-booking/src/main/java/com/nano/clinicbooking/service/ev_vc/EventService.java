@@ -7,6 +7,7 @@ import com.nano.clinicbooking.repository.event_voucher.EventRepository;
 import com.nano.clinicbooking.repository.event_voucher.VoucherRepository;
 import com.nano.clinicbooking.dto.request.EventRequest;
 import com.nano.clinicbooking.dto.response.EventResponse;
+import com.nano.clinicbooking.service.email.send_event.EventAnnouncer;
 import jakarta.persistence.EntityManager;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
@@ -21,6 +22,7 @@ public class EventService implements IEventService {
 
     private final EventRepository eventRepository;
     private final VoucherRepository voucherRepository;
+    private final EventAnnouncer eventAnnouncer; // thêm dòng này de gui event ve mail
     private final EntityConverter<Event, EventResponse> converter;
     private final EntityManager entityManager;
 
@@ -41,7 +43,12 @@ public class EventService implements IEventService {
         }
 
         Event savedEvent = eventRepository.save(event);
-
+// 🟢 THÊM KHỐI NÀY — gọi EventAnnouncer để gửi email broadcast
+        try {
+            eventAnnouncer.announce(savedEvent);
+        } catch (Exception ex) {
+            System.err.println(" Lỗi gửi email thông báo sự kiện: " + ex.getMessage());
+        }
         // ✅ ModelMapper sẽ tự map cả VoucherResponse
         return converter.mapEntityToDto(savedEvent, EventResponse.class);
     }
@@ -69,7 +76,11 @@ public class EventService implements IEventService {
 
         Event updated = eventRepository.save(event);
         EventResponse response = converter.mapEntityToDto(updated, EventResponse.class);
-
+        //moi them
+//  THÊM KHỐI NÀY — nếu event vẫn bật, gửi email lại cho bệnh nhân
+        if (updated.isEnabled()) {
+            eventAnnouncer.announce(updated);
+        }
         if (updated.getVoucher() != null) {
             response.setVoucherId(updated.getVoucher().getId());
             response.setVoucherCode(updated.getVoucher().getCode());

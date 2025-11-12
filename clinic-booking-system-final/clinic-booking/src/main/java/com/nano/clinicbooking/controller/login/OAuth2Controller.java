@@ -30,7 +30,7 @@ public class OAuth2Controller {
     public ResponseEntity<Map<String, Object>> getOAuth2UserInfo(Authentication authentication) {
         try {
             log.info("Getting OAuth2 user info for: {}", authentication.getName());
-            
+
             String email = null;
             if (authentication.getPrincipal() instanceof OidcUser oidcUser) {
                 email = oidcUser.getEmail();
@@ -42,49 +42,49 @@ public class OAuth2Controller {
             }
 
             if (email != null && !email.isBlank()) {
-                
+
                 // Tìm user trong database
                 Optional<User> userOpt = userRepository.findByEmail(email);
-                
+
                 if (userOpt.isPresent()) {
                     User user = userOpt.get();
-                    
+
                     // Tạo JWT token
                     String token = jwtService.generateToken(user.getId(), user.getEmail(), user.getUserType());
-                    
+
                     // Tạo response data
                     Map<String, Object> responseData = new HashMap<>();
                     responseData.put("success", true);
                     responseData.put("message", "Đăng nhập OAuth2 thành công");
                     responseData.put("token", token);
                     responseData.put("user", Map.of(
-                        "id", user.getId(),
-                        "email", user.getEmail(),
-                        "fullName", user.getFullName(),
-                        "userType", user.getUserType()
+                            "id", user.getId(),
+                            "email", user.getEmail(),
+                            "fullName", user.getFullName(),
+                            "userType", user.getUserType()
                     ));
-                    
+
                     log.info("OAuth2 user info retrieved successfully for user: {}", email);
                     return ResponseEntity.ok(responseData);
                 } else {
                     log.error("User not found in database for email: {}", email);
                     return ResponseEntity.badRequest().body(Map.of(
-                        "success", false,
-                        "message", "User not found in database"
+                            "success", false,
+                            "message", "User not found in database"
                     ));
                 }
             }
         } catch (Exception e) {
             log.error("Error getting OAuth2 user info", e);
             return ResponseEntity.internalServerError().body(Map.of(
-                "success", false,
-                "message", "Internal server error: " + e.getMessage()
+                    "success", false,
+                    "message", "Internal server error: " + e.getMessage()
             ));
         }
         // If we reach here, we could not determine an email/principal
         return ResponseEntity.badRequest().body(Map.of(
-            "success", false,
-            "message", "Invalid authentication state"
+                "success", false,
+                "message", "Invalid authentication state"
         ));
     }
 }
