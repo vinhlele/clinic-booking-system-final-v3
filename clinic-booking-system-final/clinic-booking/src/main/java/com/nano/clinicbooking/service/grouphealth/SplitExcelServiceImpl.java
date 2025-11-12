@@ -4,7 +4,7 @@ import com.nano.clinicbooking.dto.response.groupheath.CapacitySplitResponse;
 import com.nano.clinicbooking.dto.response.groupheath.GroupHealthMemberInfo;
 import com.nano.clinicbooking.dto.response.groupheath.SplitPartInfo;
 import com.nano.clinicbooking.model.groupheath.GroupHealthRequest;
-import com.nano.clinicbooking.repository.GroupHealthRequestRepository;
+import com.nano.clinicbooking.repository.grouphealth.GroupHealthRequestRepository;
 import com.nano.clinicbooking.utils.ExcelParser;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
