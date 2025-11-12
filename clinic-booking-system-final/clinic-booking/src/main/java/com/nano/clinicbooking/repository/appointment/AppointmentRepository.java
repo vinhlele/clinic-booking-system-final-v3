@@ -46,6 +46,7 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
 
     long countByShiftId(Long shiftId);
 
-
+    //dem so lan huy cancel
+    long countByPatientIdAndStatus(Long patientId, AppointmentStatus status);
 }
 
