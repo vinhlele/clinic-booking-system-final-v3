@@ -28,8 +28,6 @@ public class UserService implements IUserService {
             aiEmailService.sendRegisterSuccessEmail(user);
             return user;
         } // moi thay doi
-
-
     @Override
     public User update(Long userId, String role, UserUpdateRequest request) {
         if (!"Patient".equals(role)) {

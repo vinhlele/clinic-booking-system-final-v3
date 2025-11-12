@@ -2,7 +2,6 @@ package com.nano.clinicbooking.service.chat;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.nano.clinicbooking.service.doctorshift.DoctorShiftService;
 import com.nano.clinicbooking.service.gemini.GeminiClient;
 import io.grpc.Status;
 import io.grpc.StatusRuntimeException;
@@ -23,6 +22,8 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutionException;
@@ -40,8 +41,10 @@ public class RagChatService {
     private final String geminiApiKey;
     private final String geminiApiBase;
     private final String embeddingModel;
-    private final TodayShiftsAnswerer todayShiftsAnswerer;
 
+
+    private final UnifiedClinicDataProvider dataProvider;          // NEW
+    private static final ZoneId VN_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
     private final HttpClient http = HttpClient.newBuilder()
             .version(HttpClient.Version.HTTP_2)
             .connectTimeout(Duration.ofSeconds(15))
@@ -56,12 +59,14 @@ public class RagChatService {
             @Value("${qdrant.collection:nano_knowledge_base}") String collectionName,
             @Value("${gemini.api.key}") String geminiApiKey,
             @Value("${gemini.api.base:https://generativelanguage.googleapis.com/v1beta}") String geminiApiBase,
-            @Value("${gemini.embedding.model:text-embedding-004}") String embeddingModel, DoctorShiftService doctorShiftService, TodayShiftsAnswerer todayShiftsAnswerer
+            @Value("${gemini.embedding.model:text-embedding-004}") String embeddingModel,
+                                 // NEW
+            UnifiedClinicDataProvider dataProvider                  // NEW
     ) {
         this.gemini = geminiClient;
         this.collection = collectionName;
-        this.todayShiftsAnswerer = todayShiftsAnswerer;
 
+        this.dataProvider = dataProvider;                          // NEW
 
         QdrantGrpcClient grpc = QdrantGrpcClient.newBuilder(qdrantHost, qdrantPort, true)
                 .withApiKey(qdrantApiKey)
@@ -77,7 +82,6 @@ public class RagChatService {
     public void init() throws Exception {
         ensureCollection(768); // đổi 768 nếu model embedding khác kích thước
     }
-
 
     private void ensureCollection(int embeddingDim) throws Exception {
         try {
@@ -102,77 +106,29 @@ public class RagChatService {
         }
     }
 
+    /* =================== PUBLIC ENTRYPOINTS =================== */
 
-    /**
-     * RAG: embed -> search -> build context -> gọi Gemini
-     */
-    public String ask(String question) {
+    // NEW: giữ API cũ, forward sang bản đầy đủ
+    public String ask(String question) {                            // NEW
+        return ask(question, null);                                 // NEW
+    }
+
+    // NEW: bản đầy đủ có patientId để đặt lịch
+    public String ask(String question, Long patientId) {            // NEW
         try {
-            // 1️ Nếu user hỏi giới thiệu → trả lời ngay
+            // 0) Intro rõ ràng → trả lời ngay
             if (isIntroIntent(question)) {
                 String ai = tryIntroWithAI(question);
                 if (ai != null && !ai.isBlank()) return ai.trim();
                 return getClinicIntro();
             }
 
-            // 2) Dùng AI phân loại intent “lich/khac”
-            String intentPrompt = """
-                    Đọc kỹ câu hỏi sau: "%s"
-                    Nếu người dùng đang hỏi về lịch khám, ca khám, hoặc lịch hôm nay,
-                    chỉ trả về đúng chữ "lich".
-                    Ngược lại, trả về "khac".
-                    """.formatted((question));
-            String intent = gemini.generateHtml(intentPrompt).trim().toLowerCase();
-
-            if (intent.contains("lich")) {
-                // Rẽ nhánh sang câu trả lời lịch hôm nay từ DB
-                return todayShiftsAnswerer.answer(question);
-            }
-            // 3 Nếu không, thực hiện RAG search như bình thường
-            List<Float> queryVec = embed(question);
-            if (queryVec == null || queryVec.isEmpty()) {
-                return "Không tạo được embedding cho câu hỏi.";
-            }
 
 
-            SearchPoints search = SearchPoints.newBuilder()
-                    .setCollectionName(collection)
-                    .addAllVector(queryVec) // v1.15.0: nhận List<Float>
-                    .setLimit(5)
-                    .setWithPayload(WithPayloadSelector.newBuilder().setEnable(true).build())
-                    .build();
-
-            List<ScoredPoint> hits = qdrant.searchAsync(search).get();
-
-            String context = hits.stream()
-                    .map(p -> {
-                        var v = p.getPayloadMap().get("text");
-                        return v != null ? v.getStringValue() : "";
-                    })
-                    .filter(s -> !s.isBlank())
-                    .collect(Collectors.joining("\n---\n"));
-
-            String intro = """
-                    Bạn là trợ lý ảo của phòng khám Nano Clinic — một phòng khám đa khoa hiện đại tại Đà Nẵng.
-                    Nhiệm vụ của bạn là trò chuyện, hỗ trợ bệnh nhân đặt lịch, tra cứu thông tin bác sĩ,
-                    và trả lời các câu hỏi về dịch vụ, quy trình, hoặc giờ làm việc của phòng khám.
-                    
-                    """;
-            String prompt = """
-                    Dưới đây là tư liệu liên quan (có thể trống):
-                    %s
-                    
-                    Câu hỏi: %s
-                    Yêu cầu: trả lời ngắn gọn, chính xác, tiếng Việt tự nhiên.
-                    
-                    
-                    """.formatted(context, question);
 
 
-            String answer = gemini.generateHtml(prompt);
-            return (answer == null || answer.isBlank())
-                    ? "Xin lỗi, hiện chưa thể trả lời câu hỏi này."
-                    : answer.trim();
+            // 2) Còn lại → trả lời theo unified data (events/doctors/shifts + RAG)
+            return answerWithUnifiedData(question);
 
         } catch (Exception e) {
             log.error("ask() error", e);
@@ -180,32 +136,132 @@ public class RagChatService {
         }
     }
 
-    //  Xác định nếu người dùng đang hỏi giới thiệu phòng khám
+    /* =================== CORE UNIFIED ANSWER =================== */
+
+    // NEW: gom toàn bộ logic lấy JSON từ DB + RAG + prompt + call LLM
+    private String answerWithUnifiedData(String question) throws Exception { // NEW
+        // 1) Lấy data JSON từ DB
+        String eventsJson  = dataProvider.getEventsJson();
+        String doctorsJson = dataProvider.getDoctorsJson();
+        String shiftsJson  = dataProvider.getShiftsJson(LocalDate.now());
+
+        // 2) RAG context (nếu có)
+        String ragContext = "";
+        List<Float> queryVec = embed(question);
+        if (queryVec != null && !queryVec.isEmpty()) {
+            SearchPoints search = SearchPoints.newBuilder()
+                    .setCollectionName(collection)
+                    .addAllVector(queryVec)
+                    .setLimit(5)
+                    .setWithPayload(WithPayloadSelector.newBuilder().setEnable(true).build())
+                    .build();
+            List<ScoredPoint> hits = qdrant.searchAsync(search).get();
+
+            ragContext = hits.stream()
+                    .map(p -> {
+                        var v = p.getPayloadMap().get("text");
+                        return v != null ? v.getStringValue() : "";
+                    })
+                    .filter(s -> !s.isBlank())
+                    .collect(Collectors.joining("\n---\n"));
+        }
+
+        // 3) Build prompt hợp nhất
+        String prompt = buildUnifiedPrompt(ragContext, eventsJson, doctorsJson, shiftsJson, question);
+
+        // 4) Gọi model và trả lời
+        String answer = gemini.generateHtml(prompt);
+        return (answer == null || answer.isBlank())
+                ? "Xin lỗi, hiện chưa thể trả lời câu hỏi này."
+                : answer.trim();
+    }
+
+    /* =================== PROMPT BUILDER =================== */
+
+    // NEW: tách ra method riêng, KHÔNG để lẫn trong ask()
+    private String buildUnifiedPrompt(String ragContext, String eventsJson, String doctorsJson, String shiftsJson, String userQuestion) { // NEW
+        return """
+Bạn là trợ lý ảo của phòng khám Nano Clinic (Đà Nẵng).
+
+DỮ LIỆU SỰ KIỆN (JSON, enable=true):
+%s
+
+DỮ LIỆU BÁC SĨ (JSON):
+%s
+
+DỮ LIỆU LỊCH KHÁM HÔM NAY (JSON):
+%s
+
+CÁCH DÙNG:
+- Nếu câu hỏi liên quan "sự kiện/khuyến mãi/ưu đãi/voucher/event/gần đây/đang diễn ra/còn áp dụng không/...":
+  → TỰ ĐỘNG liệt kê sự kiện phù hợp, định dạng:
+  • **<Tiêu đề>**
+  • Thời gian: dd/MM/yyyy → dd/MM/yyyy
+  • (Nếu có) Địa điểm, mô tả (1–2 dòng)
+  • (Nếu có) 🎁 Voucher: <tên — mã>
+  • Ưu tiên đang diễn ra hoặc sắp tới gần nhất
+- Nếu câu hỏi liên quan bác sĩ/chuyên khoa (ví dụ: "đau mắt", "khoa mắt", "tâm thần", "khám TMH", ...):
+  → TỰ ĐỘNG đối sánh từ khóa triệu chứng/chuyên khoa với danh sách bác sĩ trong JSON để gợi ý 2–3 bác sĩ phù hợp (tên + chuyên khoa + vài chi tiết ngắn).
+- Nếu hỏi lịch/khung giờ hôm nay:
+  → Dựa vào JSON lịch, gợi ý khung giờ khả dụng và tên bác sĩ/chuyên khoa.
+- Nếu không liên quan các dữ liệu trên, có thể dùng KB dưới; nếu vẫn không đủ, trả lời chung nhưng KHÔNG bịa.
+NGUYÊN TẮC:
+- Trả lời tiếng Việt tự nhiên, ngắn gọn, không bịa.
+- KHÔNG in JSON ra màn hình; chỉ dùng JSON để suy luận.
+- Nếu không có dữ liệu phù hợp: nói rõ "Hiện chưa có ..." thay vì bịa.
+
+(Kiến thức tham khảo từ KB, có thể trống):
+%s
+
+CÂU HỎI NGƯỜI DÙNG:
+"%s"
+""".formatted(
+                eventsJson == null ? "[]" : eventsJson,
+                doctorsJson == null ? "[]" : doctorsJson,
+                shiftsJson == null ? "[]" : shiftsJson,
+                ragContext == null ? "" : ragContext,
+                userQuestion
+        );
+    }
+
+    /* =================== INTENT HELPERS =================== */
+
     private boolean isIntroIntent(String q) {
         if (q == null) return false;
         String s = q.toLowerCase();
-        return s.contains("giới thiệu") ||
-                s.contains("phòng khám nano") ||
-                s.contains("nano clinic") ||
-                s.contains("về nano") ||
-                (s.contains("phòng khám") && (s.contains("ở đâu") || s.contains("thông tin")));
+        return s.contains("giới thiệu")
+                || s.contains("phòng khám nano")
+                || s.contains("nano clinic")
+                || s.contains("về nano")
+                || (s.contains("phòng khám") && (s.contains("ở đâu") || s.contains("thông tin")));
     }
 
-    /**
-     * Dùng AI sinh lời giới thiệu ngắn gọn; trả null nếu lỗi/rỗng để fallback
-     */
+    private boolean isTodayScheduleIntent(String q) {               // NEW
+        if (q == null) return false;
+        String s = q.toLowerCase();
+        return (s.contains("lịch") || s.contains("khung giờ") || s.contains("giờ khám"))
+                && (s.contains("hôm nay") || s.contains("today"));
+    }
+
+    private boolean isBookSlotIntent(String q) {                    // NEW
+        if (q == null) return false;
+        String s = q.toLowerCase();
+        // các mẫu: “đặt slot 1058”, “book slot 123”, “chọn slot 321”
+        return s.matches(".*(đặt|dat|book|chon|chọn)\\s*(slot)?\\s*\\d+.*");
+    }
+
+    /* =================== INTRO TEXT =================== */
+
     private String tryIntroWithAI(String userQuestion) {
         String prompt = """
-                Bạn là trợ lý của **Nano Clinic** (phòng khám đa khoa tại Đà Nẵng).
-                Hãy viết một đoạn **giới thiệu 4–6 câu, tiếng Việt tự nhiên**, nêu:
-                • Dịch vụ chính (nội tổng quát, nhi, sản, TMH, tim mạch, da liễu, xét nghiệm/siêu âm…)
-                • Địa chỉ/hotline:032594011/giờ làm việc Thứ 2 – Chủ nhật, từ 7:30 – 19:00]
-                • Văn phong thân thiện, súc tích, không liệt kê quá dài, không phóng đại.
-                Câu hỏi người dùng: "%s"
-                nếu có ai hỏi về phòng khám, hãy trả lời theo yêu cầu trên.
-                Nếu câu hỏi không liên quan đến phòng khám, phòng khám bạn  , trả về bạn đang hoi về gì.
-                Ấn định trả về DUY NHẤT đoạn giới thiệu, KHÔNG
-                """.formatted(userQuestion);
+Bạn là trợ lý của **Nano Clinic** (phòng khám đa khoa tại Đà Nẵng).
+Viết đoạn **giới thiệu 4–6 câu, tiếng Việt tự nhiên**, nêu:
+• Dịch vụ chính (nội tổng quát, nhi, sản, TMH, tim mạch, da liễu, xét nghiệm/siêu âm…)
+• Địa chỉ/hotline: 032594011 / Giờ làm việc: Thứ 2 – Chủ nhật, 7:30–19:00
+• Văn phong thân thiện, súc tích, không phóng đại.
+Chỉ trả về đoạn giới thiệu (không kèm giải thích).
+Câu hỏi người dùng: "%s"
+""".formatted(userQuestion);
         try {
             String ans = gemini.generateHtml(prompt);
             return (ans == null || ans.isBlank()) ? null : ans;
@@ -215,23 +271,19 @@ public class RagChatService {
         }
     }
 
-    //  //fallback
     private String getClinicIntro() {
         return """
-                💙 **Phòng khám Nano Clinic** là phòng khám đa khoa hiện đại tại **Đà Nẵng**,
-                cung cấp các dịch vụ y tế chất lượng cao gồm:
-                - Khám và điều trị nội tổng quát, nhi khoa, sản khoa, tai mũi họng, tim mạch, da liễu...
-                - Xét nghiệm, siêu âm, chẩn đoán hình ảnh.
-                - Đặt lịch và quản lý hồ sơ sức khoẻ trực tuyến.
-                
-                🌿 Nano Clinic hướng tới mô hình **y tế thông minh**, chăm sóc bệnh nhân tận tâm.
-                📍 **Địa chỉ:** 123 Nguyễn Văn Linh, Hải Châu, Đà Nẵng  
-                ☎️ **Hotline:** 0905 123 456  
-                🕐 **Giờ làm việc:** Thứ 2 – Chủ nhật (7h30 – 20h00)
-                """;
+💙 **Phòng khám Nano Clinic** là phòng khám đa khoa hiện đại tại **Đà Nẵng**,
+cung cấp các dịch vụ: nội tổng quát, nhi, sản, tai mũi họng, tim mạch, da liễu...
+• Xét nghiệm, siêu âm, chẩn đoán hình ảnh
+• Đặt lịch & quản lý hồ sơ sức khỏe trực tuyến
+☎️ 032594011  • 🕐 7:30–19:00 (Thứ 2–CN)
+📍 123 Nguyễn Văn Linh, Hải Châu, Đà Nẵng
+""";
     }
 
-    /* ===== Gemini Embedding ===== */
+    /* =================== EMBEDDING HTTP =================== */
+
     private List<Float> embed(String text) {
         try {
             if (geminiApiKey == null || geminiApiKey.isBlank()) return null;
@@ -240,11 +292,11 @@ public class RagChatService {
             String url = String.format("%s/models/%s:embedContent?key=%s", base, embeddingModel, geminiApiKey);
 
             String body = """
-                    {
-                      "model": "models/%s",
-                      "content": { "parts": [ { "text": %s } ] }
-                    }
-                    """.formatted(embeddingModel, jsonQuote(text));
+{
+  "model": "models/%s",
+  "content": { "parts": [ { "text": %s } ] }
+}
+""".formatted(embeddingModel, jsonQuote(text));
 
             HttpRequest req = HttpRequest.newBuilder()
                     .uri(URI.create(url))
@@ -271,7 +323,6 @@ public class RagChatService {
             return null;
         }
     }
-
 
     private static String jsonQuote(String s) {
         if (s == null) return "\"\"";
