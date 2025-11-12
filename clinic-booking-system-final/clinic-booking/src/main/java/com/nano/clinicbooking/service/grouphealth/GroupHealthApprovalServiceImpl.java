@@ -1,25 +1,30 @@
 package com.nano.clinicbooking.service.grouphealth;
 
-import com.nano.clinicbooking.dto.request.GroupApproveRequest;
-import com.nano.clinicbooking.dto.request.GroupAssignmentItem;
-import com.nano.clinicbooking.dto.response.GroupApprovalSummaryResponse;
-import com.nano.clinicbooking.dto.response.GroupAssignmentView;
+import com.nano.clinicbooking.dto.request.groupheath.GroupApproveRequest;
+import com.nano.clinicbooking.dto.request.groupheath.GroupAssignmentItem;
+import com.nano.clinicbooking.dto.response.groupheath.GroupApprovalSummaryResponse;
+import com.nano.clinicbooking.dto.response.groupheath.GroupAssignmentView;
+import com.nano.clinicbooking.enums.ResultStatus;
 import com.nano.clinicbooking.enums.ShiftStatus;
 import com.nano.clinicbooking.model.Doctor;
 import com.nano.clinicbooking.model.DoctorShift;
-import com.nano.clinicbooking.model.GroupHealthAssignment;
-import com.nano.clinicbooking.model.GroupHealthRequest;
+import com.nano.clinicbooking.model.groupheath.GroupHealthAssignment;
+import com.nano.clinicbooking.model.groupheath.GroupHealthRequest;
 import com.nano.clinicbooking.repository.GroupHealthRequestRepository;
 import com.nano.clinicbooking.repository.SpecialtyRepository;
 import com.nano.clinicbooking.repository.appointment.AppointmentRepository;
 import com.nano.clinicbooking.repository.doctor.DoctorRepository;
 import com.nano.clinicbooking.repository.doctor.DoctorShiftRepository;
 import com.nano.clinicbooking.repository.grouphealth.GroupHealthAssignmentRepository;
+import com.nano.clinicbooking.service.notification.NotificationService;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.io.FileUtils;
 import org.springframework.stereotype.Service;
 
+import java.io.File;
+import java.nio.file.Path;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -155,4 +160,86 @@ public class GroupHealthApprovalServiceImpl implements GroupHealthApprovalServic
                 .assignments(views)
                 .build();
     }
+
+    // 🆕 TỪ CHỐI YÊU CẦU
+    @Override
+    @Transactional
+    public GroupApprovalSummaryResponse reject(Long requestId, String reason) {
+        GroupHealthRequest req = groupHealthRequestRepository.findById(requestId)
+                .orElseThrow(() -> new IllegalArgumentException("Request not found"));
+
+        if (req.getStatus() != GroupHealthRequest.RequestStatus.PENDING)
+            throw new IllegalStateException("Only PENDING requests can be rejected");
+
+        req.setStatus(GroupHealthRequest.RequestStatus.REJECTED);
+        groupHealthRequestRepository.save(req);
+
+        try {
+            notificationService.notifyUserRequestRejected(req, reason);
+        } catch (Exception e) {
+            log.warn("Notify failed: {}", e.getMessage());
+        }
+
+        return GroupApprovalSummaryResponse.builder()
+                .requestId(req.getId())
+                .status(req.getStatus().name())
+                .groupName(req.getGroupName())
+                .departments(req.getDepartments())
+                .preferredDate(req.getPreferredDate())
+                .assignments(Collections.emptyList())
+                .build();
+    }
+
+    @Transactional
+    public GroupApprovalSummaryResponse approveResultsAndSendToCustomer(Long requestId) throws Exception {
+        GroupHealthRequest req = groupHealthRequestRepository.findById(requestId)
+                .orElseThrow(() -> new IllegalArgumentException("Request not found"));
+
+        List<GroupHealthAssignment> assignments =
+                assignmentRepository.findByRequestId(requestId);
+
+        // Lọc những assignment đã upload
+        List<GroupHealthAssignment> uploaded = assignments.stream()
+                .filter(a -> a.getResultStatus() == ResultStatus.UPLOADED)
+                .collect(Collectors.toList());
+
+        if (uploaded.isEmpty()) {
+            throw new IllegalStateException("No uploaded results to approve");
+        }
+
+        // ✅ Duyệt từng assignment
+        for (GroupHealthAssignment a : uploaded) {
+            a.setResultStatus(ResultStatus.APPROVED);
+        }
+        assignmentRepository.saveAll(uploaded);
+
+        // ✅ Có thể zip toàn bộ file result nếu bạn muốn (tùy)
+        Path resultDir = Path.of(req.getExcelFilePath()).getParent().resolve("results");
+        Path zipPath = resultDir.resolve("group-" + req.getId() + "-final-results.zip");
+
+        File zipFile = zipPath.toFile();
+        FileUtils.deleteQuietly(zipFile);
+        FileUtils.write(zipFile, ""); // TODO: sau này thay bằng nén thật sự
+
+        // ✅ Đánh dấu request hoàn thành
+        req.setStatus(GroupHealthRequest.RequestStatus.COMPLETED);
+        groupHealthRequestRepository.save(req);
+
+        // ✅ Gửi mail cho khách: TẠM THỜI COMMENT – để bạn của bạn code
+        notificationService.notifyUserResultsSent(req, zipPath.toString());
+        notificationService.notifyMentorResultsApproved(req);
+
+
+        // Ở đây mình không cần trả assignments chi tiết nữa, có thể trả list rỗng
+        return GroupApprovalSummaryResponse.builder()
+                .requestId(req.getId())
+                .status(req.getStatus().name())
+                .groupName(req.getGroupName())
+                .departments(req.getDepartments())
+                .preferredDate(req.getPreferredDate())
+                .assignments(Collections.emptyList())
+                .build();
+    }
+
+
 }

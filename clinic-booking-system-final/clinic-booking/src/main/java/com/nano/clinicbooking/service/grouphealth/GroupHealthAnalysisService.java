@@ -1,6 +1,6 @@
-package com.nano.clinicbooking.service;
+package com.nano.clinicbooking.service.grouphealth;
 
-import com.nano.clinicbooking.dto.response.GroupHealthAnalysisResponse;
+import com.nano.clinicbooking.dto.response.groupheath.GroupHealthAnalysisResponse;
 import java.io.IOException;
 
 public interface GroupHealthAnalysisService {
