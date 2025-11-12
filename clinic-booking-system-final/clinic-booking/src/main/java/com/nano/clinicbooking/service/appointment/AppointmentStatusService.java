@@ -16,6 +16,10 @@ import com.nano.clinicbooking.repository.search_user.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.temporal.ChronoUnit;
+
 
 import java.time.LocalTime;
 import java.util.Optional;
@@ -103,13 +107,51 @@ public class AppointmentStatusService {
     }
 
     private void handleCancel(Appointment appointment) {
-        if (appointment.getStatus() == AppointmentStatus.COMPLETED)
+        // 1) Không cho hủy lịch đã hoàn tất
+        if (appointment.getStatus() == AppointmentStatus.COMPLETED) {
             throw new IllegalStateException("Completed appointments cannot be cancelled");
+        }
 
+        // 2) Chặn hủy nếu còn < 48h trước giờ hẹn
+        if (appointment.getAppointmentDate() != null && appointment.getAppointmentTime() != null) {
+            LocalDateTime now = LocalDateTime.now();
+            LocalDateTime apptDateTime = LocalDateTime.of(
+                    appointment.getAppointmentDate(),
+                    appointment.getAppointmentTime()
+            );
+            long hoursUntilAppt = ChronoUnit.HOURS.between(now, apptDateTime);
+            if (hoursUntilAppt < 48) {
+                throw new IllegalStateException("Cannot cancel within 48 hours before appointment");
+            }
+        } else {
+            throw new IllegalStateException("Appointment date/time is missing; cannot process cancellation");
+        }
+
+        // 3) ĐẾM TRƯỚC KHI SET CANCELLED (để tránh JPA flush làm đếm lệch)
+        if (appointment.getPatient() != null) {
+            Long patientId = appointment.getPatient().getId();
+
+            long existingCancels = appointmentRepo.countByPatientIdAndStatus(
+                    patientId, AppointmentStatus.CANCELLED
+            );
+
+            long totalCancels = existingCancels + 1; // +1 để tính cả lần hủy đang thực hiện
+            if (totalCancels >= 3) {
+                User patient = appointment.getPatient();
+                patient.setIsEnable(false);
+                userRepo.save(patient);
+                System.out.println("⚠️ User " + patient.getFullName() + " bị khóa vì hủy lịch " + totalCancels + " lần.");
+            }
+        }
+
+        // 4) Set trạng thái hủy (đặt SAU khi đếm)
         appointment.setStatus(AppointmentStatus.CANCELLED);
+
+        // 5) Trả slot về AVAILABLE
         Optional.ofNullable(appointment.getSlot()).ifPresent(slot -> {
             slot.setStatus(SlotStatus.AVAILABLE);
             slotRepo.save(slot);
         });
     }
+
 }

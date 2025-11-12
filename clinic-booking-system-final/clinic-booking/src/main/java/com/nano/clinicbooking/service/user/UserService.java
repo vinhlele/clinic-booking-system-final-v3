@@ -80,4 +80,13 @@ public class UserService implements IUserService {
                 .collect(Collectors.toList());
     }
 
+    // Lấy tất cả user bị khóa (Admin có thể xem)
+    public List<UserDto> getAllDisabledUsers() {
+        return userRepository.findAll().stream()
+                .filter(u -> !u.getIsEnable()) // chỉ lấy user bị khóa
+                .map(u -> entityConverter.mapEntityToDto(u, UserDto.class))
+                .collect(Collectors.toList());
+    }
+
+
 }
