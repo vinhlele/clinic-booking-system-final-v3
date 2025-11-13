@@ -18,6 +18,8 @@ public interface DoctorShiftRepository extends JpaRepository<DoctorShift, Long> 
 
     List<DoctorShift> findByDoctorIdAndDateAndStatus(Long doctorId, LocalDate date, ShiftStatus status);
 
+    List<DoctorShift> findByDateBetween(LocalDate startDate, LocalDate endDate);
+
 //    thay doi mini
 }
 
