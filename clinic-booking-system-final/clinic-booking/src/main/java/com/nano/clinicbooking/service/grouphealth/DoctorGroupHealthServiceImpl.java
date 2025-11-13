@@ -3,7 +3,7 @@ package com.nano.clinicbooking.service.grouphealth;
 import com.nano.clinicbooking.dto.response.groupheath.DoctorGroupAssignmentView;
 import com.nano.clinicbooking.model.groupheath.GroupHealthAssignment;
 import com.nano.clinicbooking.model.groupheath.GroupHealthRequest;
-import com.nano.clinicbooking.repository.GroupHealthRequestRepository;
+import com.nano.clinicbooking.repository.grouphealth.GroupHealthRequestRepository;
 import com.nano.clinicbooking.repository.grouphealth.GroupHealthAssignmentRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

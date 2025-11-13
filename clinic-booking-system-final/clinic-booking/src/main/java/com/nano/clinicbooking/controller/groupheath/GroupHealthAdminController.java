@@ -5,6 +5,7 @@ import com.nano.clinicbooking.dto.request.groupheath.CapacitySplitRequest;
 import com.nano.clinicbooking.dto.request.groupheath.GroupApproveRequest;
 import com.nano.clinicbooking.dto.response.groupheath.CapacitySplitResponse;
 import com.nano.clinicbooking.dto.response.groupheath.GroupApprovalSummaryResponse;
+import com.nano.clinicbooking.dto.response.groupheath.GroupHealthSummaryResponse;
 import com.nano.clinicbooking.service.grouphealth.GroupHealthApprovalService;
 import com.nano.clinicbooking.service.grouphealth.SplitExcelService;
 import lombok.RequiredArgsConstructor;
@@ -23,6 +24,17 @@ public class GroupHealthAdminController {
 
     private final GroupHealthApprovalService approvalService;
     private final SplitExcelService splitService;
+
+    @GetMapping
+    public ResponseEntity<List<GroupHealthSummaryResponse>> getAllRequests(
+            @RequestParam(required = false) String status,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size
+    ) {
+        List<GroupHealthSummaryResponse> list = approvalService.getAllRequests(status, page, size);
+        return ResponseEntity.ok(list);
+    }
+
 
     @PostMapping("/{id}/approve")
     public ResponseEntity<GroupApprovalSummaryResponse> approve(
