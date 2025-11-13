@@ -25,6 +25,7 @@ public interface DoctorShiftRepository extends JpaRepository<DoctorShift, Long> 
 
 //    thay doi mini
 
+
     @EntityGraph(attributePaths = {"doctor", "doctor.specialty"})
     @Query("""
         select ds from DoctorShift ds
