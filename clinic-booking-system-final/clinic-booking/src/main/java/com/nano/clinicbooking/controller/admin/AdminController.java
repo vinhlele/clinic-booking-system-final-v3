@@ -160,5 +160,10 @@ public class AdminController {
         return ResponseEntity.ok(new ApiResponse("User activated successfully", null));
     }
 
+    @PreAuthorize("hasAuthority('Admin')")
+    @GetMapping("/disabled")
+    public ResponseEntity<List<UserDto>> getDisabledUsers() {
+        return ResponseEntity.ok(userService.getAllDisabledUsers());
+    }
 
 }

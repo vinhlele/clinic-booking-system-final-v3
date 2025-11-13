@@ -1,6 +1,6 @@
 package com.nano.clinicbooking.service.grouphealth;
 
-import com.nano.clinicbooking.dto.response.CapacitySplitResponse;
+import com.nano.clinicbooking.dto.response.groupheath.CapacitySplitResponse;
 
 import java.util.List;
 

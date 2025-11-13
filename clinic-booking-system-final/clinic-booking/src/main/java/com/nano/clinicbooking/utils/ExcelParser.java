@@ -1,6 +1,6 @@
 package com.nano.clinicbooking.utils;
 
-import com.nano.clinicbooking.dto.response.GroupHealthMemberInfo;
+import com.nano.clinicbooking.dto.response.groupheath.GroupHealthMemberInfo;
 import org.apache.poi.hssf.usermodel.HSSFWorkbook;     // .xls
 import org.apache.poi.ss.usermodel.*;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;     // .xlsx
