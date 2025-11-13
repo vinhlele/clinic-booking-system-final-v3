@@ -5,6 +5,7 @@ import { fetchSpecialties, type Specialty } from "../../api/specialty";
 import { fetchDoctorsBySpecialty, type Doctor } from "../../api/doctor";
 import { http } from "../../api/http";
 import { fetchShiftsByDoctorAndDate } from "../../api/shift";
+import Banner from "../../components/home/Banner";
 
 type Gender = "Male" | "Female" | "Other";
 
@@ -207,8 +208,10 @@ export default function Appointment() {
   }, [date, shifts]);
 
   return (
-    <Container className="py-4">
-    <Row className="g-4">
+    <>
+      <Banner />
+      <Container className="py-4">
+      <Row className="g-4">
       <Col md={9}>
         <div className="mb-3">
           <Stack direction="horizontal" gap={2}>
@@ -474,5 +477,6 @@ export default function Appointment() {
       </Col>
     </Row>
     </Container>
+    </>
   );
 }

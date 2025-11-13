@@ -4,13 +4,14 @@ import com.nano.clinicbooking.dto.request.groupheath.GroupApproveRequest;
 import com.nano.clinicbooking.dto.request.groupheath.GroupAssignmentItem;
 import com.nano.clinicbooking.dto.response.groupheath.GroupApprovalSummaryResponse;
 import com.nano.clinicbooking.dto.response.groupheath.GroupAssignmentView;
+import com.nano.clinicbooking.dto.response.groupheath.GroupHealthSummaryResponse;
 import com.nano.clinicbooking.enums.ResultStatus;
 import com.nano.clinicbooking.enums.ShiftStatus;
 import com.nano.clinicbooking.model.Doctor;
 import com.nano.clinicbooking.model.DoctorShift;
 import com.nano.clinicbooking.model.groupheath.GroupHealthAssignment;
 import com.nano.clinicbooking.model.groupheath.GroupHealthRequest;
-import com.nano.clinicbooking.repository.GroupHealthRequestRepository;
+import com.nano.clinicbooking.repository.grouphealth.GroupHealthRequestRepository;
 import com.nano.clinicbooking.repository.SpecialtyRepository;
 import com.nano.clinicbooking.repository.appointment.AppointmentRepository;
 import com.nano.clinicbooking.repository.doctor.DoctorRepository;
@@ -21,6 +22,10 @@ import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.io.FileUtils;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 
 import java.io.File;
@@ -229,6 +234,43 @@ public class GroupHealthApprovalServiceImpl implements GroupHealthApprovalServic
         notificationService.notifyUserResultsSent(req, zipPath.toString());
         notificationService.notifyMentorResultsApproved(req);
 
+//
+//// ✅ Cập nhật trạng thái request
+//        req.setStatus(GroupHealthRequest.RequestStatus.COMPLETED);
+//        groupHealthRequestRepository.save(req);
+//
+//        // ✅ Gửi mail sau khi commit transaction
+//        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+//            @Override
+//            public void afterCommit() {
+//                try {
+//                    User customer = req.getCreatedBy();
+//                    if (customer == null || customer.getEmail() == null) {
+//                        log.warn("Không thể gửi email vì request {} không có người tạo hoặc email.", req.getId());
+//                        return;
+//                    }
+//
+//                    String subject = "[ClinicBooking] Kết quả khám nhóm đã được duyệt";
+//                    String content = """
+//                    <p>Xin chào %s,</p>
+//                    <p>Kết quả khám nhóm <b>%s</b> của bạn đã được duyệt thành công.</p>
+//                    <p>Bạn có thể tải file kết quả tại: %s</p>
+//                    <p>Trân trọng,<br/>ClinicBooking Team</p>
+//                    """.formatted(
+//                            customer.getFullName(),
+//                            req.getGroupName(),
+//                            zipPath.toString()
+//                    );
+//
+//                    emailService.sendToUser(customer, subject, content, true);
+//                    log.info("✅ Đã gửi email xác nhận hoàn thành cho {}", customer.getEmail());
+//
+//                } catch (Exception e) {
+//                    log.error("❌ Gửi email kết quả duyệt nhóm thất bại: {}", e.getMessage(), e);
+//                }
+//            }
+//        });
+
 
         // Ở đây mình không cần trả assignments chi tiết nữa, có thể trả list rỗng
         return GroupApprovalSummaryResponse.builder()
@@ -241,5 +283,36 @@ public class GroupHealthApprovalServiceImpl implements GroupHealthApprovalServic
                 .build();
     }
 
+
+    // ===================== LISTING (đã fix enum + createdAt) =====================
+    @Override
+    public List<GroupHealthSummaryResponse> getAllRequests(String status, int page, int size) {
+        Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
+        Page<GroupHealthRequest> requests;
+
+        if (status != null && !status.isBlank()) {
+            GroupHealthRequest.RequestStatus st =
+                    GroupHealthRequest.RequestStatus.valueOf(status.trim().toUpperCase());
+            requests = groupHealthRequestRepository.findByStatus(st, pageable);
+        } else {
+            requests = groupHealthRequestRepository.findAll(pageable);
+        }
+
+        return requests.getContent()
+                .stream()
+                .map(this::toSummary)
+                .toList();
+    }
+
+    private GroupHealthSummaryResponse toSummary(GroupHealthRequest req) {
+        return GroupHealthSummaryResponse.builder()
+                .id(req.getId())
+                .groupName(req.getGroupName())
+                .phoneNumber(req.getPhoneNumber())
+                .preferredDate(req.getPreferredDate())
+                .status(req.getStatus().name())
+                .createdAt(req.getCreatedAt())
+                .build();
+    }
 
 }

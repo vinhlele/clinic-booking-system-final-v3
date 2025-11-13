@@ -5,7 +5,7 @@ import com.nano.clinicbooking.dto.request.groupheath.GroupHealthRequestUploadReq
 import com.nano.clinicbooking.dto.response.groupheath.GroupHealthRequestResponse;
 import com.nano.clinicbooking.model.groupheath.GroupHealthRequest;
 import com.nano.clinicbooking.model.Specialty;
-import com.nano.clinicbooking.repository.GroupHealthRequestRepository;
+import com.nano.clinicbooking.repository.grouphealth.GroupHealthRequestRepository;
 import com.nano.clinicbooking.repository.SpecialtyRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;

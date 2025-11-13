@@ -19,5 +19,6 @@ public class Specialty {
     @Column(nullable = false, unique = true)
     private String name;
 
+    @Column(columnDefinition = "NVARCHAR(MAX)")
     private String description;
 }

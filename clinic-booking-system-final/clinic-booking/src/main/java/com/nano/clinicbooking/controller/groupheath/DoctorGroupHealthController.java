@@ -2,7 +2,7 @@ package com.nano.clinicbooking.controller.groupheath;
 
 import com.nano.clinicbooking.dto.response.groupheath.DoctorGroupAssignmentView;
 import com.nano.clinicbooking.model.groupheath.GroupHealthRequest;
-import com.nano.clinicbooking.repository.GroupHealthRequestRepository;
+import com.nano.clinicbooking.repository.grouphealth.GroupHealthRequestRepository;
 import com.nano.clinicbooking.service.grouphealth.DoctorGroupHealthService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.ByteArrayResource;

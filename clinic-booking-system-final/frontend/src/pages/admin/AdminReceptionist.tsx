@@ -4,7 +4,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import axios from "axios";
 import { fetchReceptionistById, fetchReceptionistsAll, updateReceptionist, type Receptionist } from "../../api/receptionist";
 
-const LIST_ALL_PATH = "/receptionists/all";
+const LIST_ALL_PATH = "/admin/receptionists/all";
 const DETAIL_RE = /^\/receptionists\/(\d+)$/; // /receptionists/:id
 const UPDATE_RE = /^\/receptionists\/update\/(\d+)$/; // /receptionists/update/:id
 

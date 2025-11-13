@@ -79,13 +79,13 @@ public class SecurityConfig {
                         //  Cho phép chatbot  cần đăng nhập
                         .requestMatchers(HttpMethod.POST, "/api/v1/chat/ask").authenticated()
                         // Cho phép FE hiển thị ảnh công khai
-                        .requestMatchers(HttpMethod.GET, "/api/v1/images/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/images/**").permitAll()
                         //  Chỉ dang nhap được phép post
-                        .requestMatchers(HttpMethod.POST,   "/api/v1/images/**").authenticated()
+                        .requestMatchers(HttpMethod.POST,   "/images/**").authenticated()
                         //  Chỉ dang nhap  được phép put
-                        .requestMatchers(HttpMethod.PUT,    "/api/v1/images/**").authenticated()
+                        .requestMatchers(HttpMethod.PUT,    "/images/**").authenticated()
                         //  Chỉ dang nhap được phép delete
-                        .requestMatchers(HttpMethod.DELETE, "/api/v1/images/**").authenticated()
+                        .requestMatchers(HttpMethod.DELETE, "/images/**").authenticated()
                         //  Các request khác yêu cầu JWT hợp lệ
                         //  Cho phép toàn bộ RSS dang nhao moi tao duoc
                         .requestMatchers("/api/v1/rss-sources/**").authenticated()
@@ -128,8 +128,11 @@ public class SecurityConfig {
                             res.setStatus(200);
                         })
                 )
+
+
                 .httpBasic(httpBasic -> httpBasic.disable())
                 .formLogin(form -> form.disable());
+
 
 
 
