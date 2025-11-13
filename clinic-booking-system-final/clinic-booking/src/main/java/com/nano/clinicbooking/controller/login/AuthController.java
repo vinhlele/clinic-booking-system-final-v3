@@ -6,6 +6,7 @@ import com.nano.clinicbooking.dto.request.LoginRequest;
 import com.nano.clinicbooking.dto.request.RegistrationRequest;
 import com.nano.clinicbooking.dto.response.ApiResponse;
 import com.nano.clinicbooking.security.JwtService;
+import com.nano.clinicbooking.service.email.send_register.AiEmailService;
 import com.nano.clinicbooking.service.user.UserService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -15,7 +16,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.Map;
 
 @RestController
-@RequestMapping("/api/v1/auth")
+@RequestMapping("/auth")
 @RequiredArgsConstructor
 @CrossOrigin
 public class AuthController {
@@ -24,7 +25,6 @@ public class AuthController {
     private final JwtService jwtService;
     private final UserService userService;
     private final PasswordEncoder passwordEncoder;
-
     // 🟢 1️⃣ Đăng ký bệnh nhân (Public)
     // Mặc định userType = "Patient"
     @PostMapping("/register")

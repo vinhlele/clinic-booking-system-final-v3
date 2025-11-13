@@ -1,154 +1,275 @@
 package com.nano.clinicbooking.service.appointment;
 
+import com.nano.clinicbooking.dto.response.AppointmentDto;
 import com.nano.clinicbooking.enums.AppointmentStatus;
 import com.nano.clinicbooking.enums.AppointmentType;
-import com.nano.clinicbooking.model.*;
-import com.nano.clinicbooking.repository.SpecialtyRepository;
+import com.nano.clinicbooking.enums.SlotStatus;
+import com.nano.clinicbooking.exception.ResourceNotFoundException;
+import com.nano.clinicbooking.mapper.AppointmentMapper;
+import com.nano.clinicbooking.model.Appointment;
+import com.nano.clinicbooking.model.ShiftSlot;
+import com.nano.clinicbooking.model.User;
 import com.nano.clinicbooking.repository.appointment.AppointmentRepository;
-import com.nano.clinicbooking.repository.doctor.DoctorRepository;
+import com.nano.clinicbooking.repository.prescription.PrescriptionRepository;
 import com.nano.clinicbooking.repository.search_user.UserRepository;
+import com.nano.clinicbooking.repository.shiftSlot.ShiftSlotRepository;
+import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.transaction.annotation.Transactional;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
-import java.time.LocalDate;
-import java.time.LocalTime;
-import java.util.ArrayList;
-import java.util.List;
+import java.util.Optional;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.AssertionsForClassTypes.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
 
-@SpringBootTest
-@Transactional
+/**
+ * Clean Unit Test for AppointmentStatusService.changeStatus()
+ * - Không dùng mock package tự viết
+ * - Mock đúng AppointmentMapper
+ * - Tránh UnnecessaryStubbing: bỏ stub save, lenient cho toDto
+ */
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.STRICT_STUBS)
 class AppointmentStatusServiceTest {
 
-    @Autowired private AppointmentStatusService appointmentStatusService;
-    @Autowired private AppointmentRepository appointmentRepo;
-    @Autowired private UserRepository userRepo;
-    @Autowired private SpecialtyRepository specialtyRepo;
-    @Autowired private DoctorRepository doctorRepo;
+    @Mock private AppointmentRepository appointmentRepo;
+    @Mock private UserRepository userRepo;
+    @Mock private ShiftSlotRepository slotRepo;
+    @Mock private PrescriptionRepository prescriptionRepo;
+    @Mock private AppointmentMapper appointmentMapper;
 
-    private User patient;
-    private Doctor doctor;
-    private Specialty specialty;
+    @InjectMocks private AppointmentStatusService service;
+
+    private Appointment appointment;
+    private ShiftSlot slot;
 
     @BeforeEach
     void setup() {
-        specialty = new Specialty();
-        specialty.setName("Tai Mũi Họng");
-        specialty = specialtyRepo.save(specialty);
+        slot = new ShiftSlot();
+        slot.setId(100L);
+        slot.setStatus(SlotStatus.BOOKED);
 
-        patient = new User();
-        patient.setFullName("Test Patient");
-        patient.setEmail("patient@test.com");
-        patient.setPassword("123");
-        patient.setUserType("Patient");
-        patient.setIsEnable(true);
-        patient = userRepo.save(patient);
+        appointment = new Appointment();
+        appointment.setId(1L);
+        appointment.setStatus(AppointmentStatus.PENDING_CONFIRMATION);
+        appointment.setSlot(slot);
 
-        doctor = new Doctor();
-        doctor.setFullName("Dr. Mock");
-        doctor.setEmail("doctor@test.com");
-        doctor.setPassword("123");
-        doctor.setUserType("Doctor");
-        doctor.setIsVip(false);
-        doctor.setConsultationFee(0.0);
-        doctor.setSpecialty(specialty);
-        doctor = doctorRepo.save(doctor);
+        // Mapper -> DTO (lenient do có test ném exception không chạy tới đây)
+        lenient().when(appointmentMapper.toDto(any(Appointment.class))).thenAnswer(inv -> {
+            Appointment a = inv.getArgument(0);
+            AppointmentDto dto = new AppointmentDto();
+            dto.setId(a.getId());
+            dto.setStatus(a.getStatus());
+            return dto;
+        });
+
+        // KHÔNG stub appointmentRepo.save(...) ở @BeforeEach để tránh unused stub
+        // (service không dùng giá trị trả về)
     }
 
-    /** ❌ Huỷ trong vòng < 48h => bị chặn */
+    // ===== CONFIRM =====
+
     @Test
-    void testCancelWithin48Hours_ShouldThrow() {
-        Appointment a = new Appointment();
-        a.setPatient(patient);
-        a.setDoctor(doctor);
-        a.setSpecialty(specialty);
-        a.setStatus(AppointmentStatus.CONFIRMED);
-        a.setType(AppointmentType.OFFLINE);
-        a.setAppointmentDate(LocalDate.now().plusDays(1)); // <48h
-        a.setAppointmentTime(LocalTime.NOON);
+    void confirm_pending_with_null_actor_ok() {
+        when(appointmentRepo.findById(1L)).thenReturn(Optional.of(appointment));
 
-        Appointment saved = appointmentRepo.save(a);
-        final Long appointmentId = saved.getId();
-        final Long patientId = patient.getId();
+        var result = service.changeStatus(1L, AppointmentStatus.CONFIRMED, null);
 
-        assertThatThrownBy(() ->
-                appointmentStatusService.changeStatus(appointmentId, AppointmentStatus.CANCELLED, patientId)
-        ).isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("Cannot cancel within 48 hours");
+        Assertions.assertThat(result.getStatus()).isEqualTo(AppointmentStatus.CONFIRMED);
+        verify(userRepo, never()).findById(any());
+        verify(appointmentRepo).save(any());
     }
 
-    /** ✅ Huỷ thành công khi còn > 48h */
     @Test
-    void testCancelSuccessfully_Before48Hours() {
-        Appointment a = new Appointment();
-        a.setPatient(patient);
-        a.setDoctor(doctor);
-        a.setSpecialty(specialty);
-        a.setStatus(AppointmentStatus.CONFIRMED);
-        a.setType(AppointmentType.OFFLINE);
-        a.setAppointmentDate(LocalDate.now().plusDays(5)); // >48h
-        a.setAppointmentTime(LocalTime.NOON);
-        a = appointmentRepo.save(a);
+    void confirm_pending_with_actor_ok() {
+        when(appointmentRepo.findById(1L)).thenReturn(Optional.of(appointment));
+        when(userRepo.findById(2L)).thenReturn(Optional.of(new User()));
 
-        appointmentStatusService.changeStatus(a.getId(), AppointmentStatus.CANCELLED, patient.getId());
-        Appointment updated = appointmentRepo.findById(a.getId()).orElseThrow();
+        var result = service.changeStatus(1L, AppointmentStatus.CONFIRMED, 2L);
 
-        assertThat(updated.getStatus()).isEqualTo(AppointmentStatus.CANCELLED);
-        // Sau 1 lần hủy thì chưa bị khóa
-        User refreshed = userRepo.findById(patient.getId()).orElseThrow();
-        assertThat(refreshed.getIsEnable()).isTrue();
+        Assertions.assertThat(result.getStatus()).isEqualTo(AppointmentStatus.CONFIRMED);
+        verify(appointmentRepo).save(any());
     }
 
-    /** ⚠️ Huỷ 2 lần => chưa bị ban */
     @Test
-    void testAutoBanAfterTwoCancels_NotYetBanned() {
-        List<Appointment> list = new ArrayList<>();
-        for (int i = 0; i < 2; i++) {
-            Appointment a = new Appointment();
-            a.setPatient(patient);
-            a.setDoctor(doctor);
-            a.setSpecialty(specialty);
-            a.setStatus(AppointmentStatus.CONFIRMED);
-            a.setType(AppointmentType.OFFLINE);
-            a.setAppointmentDate(LocalDate.now().plusDays(5 + i)); // >48h
-            a.setAppointmentTime(LocalTime.NOON);
-            list.add(appointmentRepo.save(a));
-        }
+    void confirm_online_without_link_autogenerates() {
+        appointment.setType(AppointmentType.ONLINE);
+        when(appointmentRepo.findById(1L)).thenReturn(Optional.of(appointment));
 
-        list.forEach(a ->
-                appointmentStatusService.changeStatus(a.getId(), AppointmentStatus.CANCELLED, patient.getId())
-        );
+        var result = service.changeStatus(1L, AppointmentStatus.CONFIRMED, null);
 
-        User updated = userRepo.findById(patient.getId()).orElseThrow();
-        assertThat(updated.getIsEnable()).isTrue(); // chưa bị khoá sau 2 lần
+        Assertions.assertThat(result.getStatus()).isEqualTo(AppointmentStatus.CONFIRMED);
+        Assertions.assertThat(appointment.getMeetingUrl()).isNotBlank();
+        Assertions.assertThat(appointment.getJoinCode()).isNotBlank();
     }
 
-    /** 🚫 Huỷ 3 lần => bị ban tài khoản */
     @Test
-    void testAutoBanAfterThreeCancels_Banned() {
-        List<Appointment> list = new ArrayList<>();
-        for (int i = 0; i < 3; i++) {
-            Appointment a = new Appointment();
-            a.setPatient(patient);
-            a.setDoctor(doctor);
-            a.setSpecialty(specialty);
-            a.setStatus(AppointmentStatus.CONFIRMED);
-            a.setType(AppointmentType.OFFLINE);
-            a.setAppointmentDate(LocalDate.now().plusDays(5 + i)); // >48h
-            a.setAppointmentTime(LocalTime.NOON);
-            list.add(appointmentRepo.save(a));
-        }
+    void confirm_not_pending_throws() {
+        appointment.setStatus(AppointmentStatus.CONFIRMED);
+        when(appointmentRepo.findById(1L)).thenReturn(Optional.of(appointment));
 
-        list.forEach(a ->
-                appointmentStatusService.changeStatus(a.getId(), AppointmentStatus.CANCELLED, patient.getId())
-        );
+        Assertions.assertThatThrownBy(() ->
+                service.changeStatus(1L, AppointmentStatus.CONFIRMED, null)
+        ).isInstanceOf(IllegalStateException.class);
+    }
 
-        User updated = userRepo.findById(patient.getId()).orElseThrow();
-        assertThat(updated.getIsEnable()).isFalse(); // bị khóa sau lần thứ 3
+    @Test
+    void confirm_actor_not_found_throws() {
+        when(appointmentRepo.findById(1L)).thenReturn(Optional.of(appointment));
+        when(userRepo.findById(99L)).thenReturn(Optional.empty());
+
+        Assertions.assertThatThrownBy(() ->
+                service.changeStatus(1L, AppointmentStatus.CONFIRMED, 99L)
+        ).isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    // ===== CHECK-IN =====
+
+    @Test
+    void checkin_from_confirmed_ok() {
+        appointment.setStatus(AppointmentStatus.CONFIRMED);
+        when(appointmentRepo.findById(1L)).thenReturn(Optional.of(appointment));
+
+        var result = service.changeStatus(1L, AppointmentStatus.CHECKED_IN, null);
+
+        Assertions.assertThat(result.getStatus()).isEqualTo(AppointmentStatus.CHECKED_IN);
+        Assertions.assertThat(appointment.getCheckedIn()).isTrue();
+        verify(appointmentRepo).save(any());
+    }
+
+    @Test
+    void checkin_not_confirmed_throws() {
+        appointment.setStatus(AppointmentStatus.PENDING_CONFIRMATION);
+        when(appointmentRepo.findById(1L)).thenReturn(Optional.of(appointment));
+
+        Assertions.assertThatThrownBy(() ->
+                service.changeStatus(1L, AppointmentStatus.CHECKED_IN, null)
+        ).isInstanceOf(IllegalStateException.class);
+    }
+
+    // ===== IN_PROGRESS =====
+
+    @Test
+    void start_from_checked_in_sets_start_time() {
+        appointment.setStatus(AppointmentStatus.CHECKED_IN);
+        when(appointmentRepo.findById(1L)).thenReturn(Optional.of(appointment));
+
+        var result = service.changeStatus(1L, AppointmentStatus.IN_PROGRESS, null);
+
+        Assertions.assertThat(result.getStatus()).isEqualTo(AppointmentStatus.IN_PROGRESS);
+        Assertions.assertThat(appointment.getActualStartTime()).isNotNull();
+        verify(appointmentRepo).save(any());
+    }
+
+    @Test
+    void start_not_checked_in_throws() {
+        appointment.setStatus(AppointmentStatus.CONFIRMED);
+        when(appointmentRepo.findById(1L)).thenReturn(Optional.of(appointment));
+
+        Assertions.assertThatThrownBy(() ->
+                service.changeStatus(1L, AppointmentStatus.IN_PROGRESS, null)
+        ).isInstanceOf(IllegalStateException.class);
+    }
+
+    // ===== COMPLETED =====
+
+    @Test
+    void complete_requires_prescription_and_releases_slot() {
+        appointment.setStatus(AppointmentStatus.IN_PROGRESS);
+        when(appointmentRepo.findById(1L)).thenReturn(Optional.of(appointment));
+        when(prescriptionRepo.existsByAppointmentId(1L)).thenReturn(true);
+
+        var result = service.changeStatus(1L, AppointmentStatus.COMPLETED, null);
+
+        Assertions.assertThat(result.getStatus()).isEqualTo(AppointmentStatus.COMPLETED);
+        Assertions.assertThat(slot.getStatus()).isEqualTo(SlotStatus.AVAILABLE);
+        verify(slotRepo).save(slot);
+        verify(appointmentRepo).save(any());
+    }
+
+    @Test
+    void complete_without_prescription_throws() {
+        appointment.setStatus(AppointmentStatus.IN_PROGRESS);
+        when(appointmentRepo.findById(1L)).thenReturn(Optional.of(appointment));
+        when(prescriptionRepo.existsByAppointmentId(1L)).thenReturn(false);
+
+        Assertions.assertThatThrownBy(() ->
+                service.changeStatus(1L, AppointmentStatus.COMPLETED, null)
+        ).isInstanceOf(IllegalStateException.class);
+    }
+
+    // ===== CANCELLED =====
+
+    @Test
+    void cancel_releases_slot_if_exists() {
+        appointment.setStatus(AppointmentStatus.CONFIRMED);
+        when(appointmentRepo.findById(1L)).thenReturn(Optional.of(appointment));
+
+        var result = service.changeStatus(1L, AppointmentStatus.CANCELLED, null);
+
+        Assertions.assertThat(result.getStatus()).isEqualTo(AppointmentStatus.CANCELLED);
+        Assertions.assertThat(slot.getStatus()).isEqualTo(SlotStatus.AVAILABLE);
+        verify(slotRepo).save(slot);
+        verify(appointmentRepo).save(any());
+    }
+
+    @Test
+    void cancel_without_slot_ok_no_save_slot() {
+        appointment.setStatus(AppointmentStatus.CONFIRMED);
+        appointment.setSlot(null);
+        when(appointmentRepo.findById(1L)).thenReturn(Optional.of(appointment));
+
+        var result = service.changeStatus(1L, AppointmentStatus.CANCELLED, null);
+
+        Assertions.assertThat(result.getStatus()).isEqualTo(AppointmentStatus.CANCELLED);
+        verify(slotRepo, never()).save(any());
+        verify(appointmentRepo).save(any());
+    }
+
+    @Test
+    void cancel_completed_throws() {
+        appointment.setStatus(AppointmentStatus.COMPLETED);
+        when(appointmentRepo.findById(1L)).thenReturn(Optional.of(appointment));
+
+        Assertions.assertThatThrownBy(() ->
+                service.changeStatus(1L, AppointmentStatus.CANCELLED, null)
+        ).isInstanceOf(IllegalStateException.class);
+    }
+
+    // ===== RESCHEDULED + ERROR =====
+
+    @Test
+    void rescheduled_sets_status_only() {
+        appointment.setStatus(AppointmentStatus.CONFIRMED);
+        when(appointmentRepo.findById(1L)).thenReturn(Optional.of(appointment));
+
+        var result = service.changeStatus(1L, AppointmentStatus.RESCHEDULED, null);
+
+        Assertions.assertThat(result.getStatus()).isEqualTo(AppointmentStatus.RESCHEDULED);
+        verify(appointmentRepo).save(any());
+    }
+
+    @Test
+    void invalid_status_null_throws() {
+        when(appointmentRepo.findById(1L)).thenReturn(Optional.of(appointment));
+
+        Assertions.assertThatThrownBy(() ->
+                service.changeStatus(1L, null, null)
+        ).isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void appointment_not_found_throws() {
+        when(appointmentRepo.findById(404L)).thenReturn(Optional.empty());
+
+        Assertions.assertThatThrownBy(() ->
+                service.changeStatus(404L, AppointmentStatus.CONFIRMED, null)
+        ).isInstanceOf(ResourceNotFoundException.class);
     }
 }

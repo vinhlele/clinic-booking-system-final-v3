@@ -15,7 +15,7 @@ import java.time.LocalDate;
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/group-health")
+@RequestMapping("/group-health")
 @RequiredArgsConstructor
 public class GroupHealthController {
 

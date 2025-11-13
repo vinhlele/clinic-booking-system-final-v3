@@ -29,6 +29,8 @@ public class DoctorFactory {
         doctor.setDegree(req.getDegree());
         doctor.setDescription(req.getDescription());
         doctor.setExperience(req.getExperience());
+        doctor.setConsultationFee(req.getConsultationFee());
+
 
         return doctorRepository.save(doctor);
     }

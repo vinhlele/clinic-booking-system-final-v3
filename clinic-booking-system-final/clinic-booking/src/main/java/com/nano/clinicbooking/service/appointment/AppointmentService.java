@@ -4,6 +4,7 @@ import com.nano.clinicbooking.dto.response.AppointmentDto;
 import com.nano.clinicbooking.enums.AppointmentStatus;
 import com.nano.clinicbooking.model.Appointment;
 import com.nano.clinicbooking.dto.request.BookAppointmentRequest;
+import com.nano.clinicbooking.service.email.sent_appointment.AppointmentAnnouncer;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,13 +21,24 @@ public class AppointmentService implements IAppointmentService {
     private final AppointmentStatusService statusService;
     private final AppointmentRescheduleService rescheduleService;
     private final AppointmentOnlineService onlineService;
-
+    private final AppointmentAnnouncer appointmentAnnouncer;//moi them de vao createappointment
 
     /** API cũ: Tạo cuộc hẹn **/
     @Override
     @Transactional
     public Appointment createAppointment(BookAppointmentRequest request, Long patientId, Long specialtyId, Long doctorId) {
-        return creationService.createAppointment(request, patientId, doctorId, specialtyId);
+        var created = creationService.createAppointment(request, patientId, doctorId, specialtyId);
+        // Sau khi tạo xong, lấy lại DTO để gửi email
+        var dto = queryService.getAppointmentById(created.getId());
+
+        // 👇 Gửi email thông báo cho bệnh nhân
+        try {
+            appointmentAnnouncer.announceAppointment(dto);
+        } catch (Exception e) {
+            // Không để lỗi email làm fail API
+            System.err.println("Email send failed: " + e.getMessage());
+        }
+        return created;
     }
 
     /** API cũ: Lấy theo ID **/

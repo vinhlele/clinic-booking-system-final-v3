@@ -1,5 +1,6 @@
 package com.nano.clinicbooking.security;
 
+import com.nano.clinicbooking.service.login.CustomOidcUserService;
 import com.nano.clinicbooking.service.login.FacebookOAuth2UserService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
@@ -63,7 +64,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         //  Cho phép public các API đăng nhập / đăng ký
                         .requestMatchers("/api/v1/auth/**").permitAll()
-                        
+
                         //  Cho phép OAuth2 callback
                         .requestMatchers("/login/oauth2/code/**").permitAll()
                         .requestMatchers("/api/v1/auth/oauth2/user-info").authenticated()
@@ -75,9 +76,25 @@ public class SecurityConfig {
                         // Cho phép GET danh sách chuyên khoa (hiển thị công khai)
                         .requestMatchers(HttpMethod.GET, "/api/v1/specialties/all").permitAll()
 
-                        .requestMatchers("/api/public/**").permitAll()
-
+                        //  Cho phép chatbot  cần đăng nhập
+                        .requestMatchers(HttpMethod.POST, "/api/v1/chat/ask").authenticated()
+                        // Cho phép FE hiển thị ảnh công khai
+                        .requestMatchers(HttpMethod.GET, "/images/**").permitAll()
+                        //  Chỉ dang nhap được phép post
+                        .requestMatchers(HttpMethod.POST,   "/images/**").authenticated()
+                        //  Chỉ dang nhap  được phép put
+                        .requestMatchers(HttpMethod.PUT,    "/images/**").authenticated()
+                        //  Chỉ dang nhap được phép delete
+                        .requestMatchers(HttpMethod.DELETE, "/images/**").authenticated()
                         //  Các request khác yêu cầu JWT hợp lệ
+                        //  Cho phép toàn bộ RSS dang nhao moi tao duoc
+                        .requestMatchers("/api/v1/rss-sources/**").authenticated()
+                        .requestMatchers("/api/v1/rss-sources/**").authenticated()
+                        .requestMatchers("/api/v1/rss-sources/import/**").authenticated()
+                        .requestMatchers("/api/v1/rss-sources/feed/**").authenticated()
+                        // FE đọc tin tức
+                        .requestMatchers(HttpMethod.GET, "/api/v1/rss-sources/news/**").authenticated()
+
                         .anyRequest().authenticated()
                 )
                 .oauth2Login(oauth -> oauth

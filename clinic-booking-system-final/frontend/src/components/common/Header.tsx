@@ -5,7 +5,6 @@ import '../../styles/header.css';
 import { useAuth } from '../../hooks/useAuth';
 import { useEffect, useState } from 'react';
 import { fetchSpecialties, type Specialty } from '../../api/specialty';
-import { fetchServices, type Service } from '../../api/services';
 
 
 export default function Header(){
@@ -13,8 +12,6 @@ export default function Header(){
   const { user, userType, isAuthenticated, logout } = useAuth();
   const [specialties, setSpecialties] = useState<Specialty[]>([]);
   const [loadingSpecs, setLoadingSpecs] = useState<boolean>(false);
-  const [services, setServices] = useState<Service[]>([]);
-  const [loadingServices, setLoadingServices] = useState<boolean>(false);
 
   useEffect(() => {
     let alive = true;
@@ -23,16 +20,6 @@ export default function Header(){
       .then((sp) => { if (alive) setSpecialties(sp); })
       .catch(() => { /* silent */ })
       .finally(() => { if (alive) setLoadingSpecs(false); });
-    return () => { alive = false; };
-  }, []);
-
-  useEffect(() => {
-    let alive = true;
-    setLoadingServices(true);
-    fetchServices()
-      .then((sv) => { if (alive) setServices(sv); })
-      .catch(() => { /* silent */ })
-      .finally(() => { if (alive) setLoadingServices(false); });
     return () => { alive = false; };
   }, []);
 
@@ -63,21 +50,7 @@ export default function Header(){
           </NavDropdown>
 
           <NavLink to="/doctors" end className={linkClass}>Bác sĩ</NavLink>
-            {/* <NavDropdown label="Dịch vụ" fetcher={fetchServices} /> */}
-          <NavDropdown title="Dịch vụ" id="services-dropdown">
-            {loadingServices && (
-              <NavDropdown.Item disabled>Đang tải...</NavDropdown.Item>
-            )}
-            {!loadingServices && services.length === 0 && (
-              <NavDropdown.Item disabled>Không có dữ liệu</NavDropdown.Item>
-            )}
-            {!loadingServices && services.map((sv) => (
-              <NavDropdown.Item as={Link} to={`/services/${sv.id}`} key={sv.id}>
-                {sv.name}
-              </NavDropdown.Item>
-            ))}
-          </NavDropdown>
-
+          <NavLink to="/services" end className={linkClass}>Dịch vụ</NavLink>
           <NavLink to="/about" end className={linkClass}>Giới thiệu</NavLink>
         </nav>
 

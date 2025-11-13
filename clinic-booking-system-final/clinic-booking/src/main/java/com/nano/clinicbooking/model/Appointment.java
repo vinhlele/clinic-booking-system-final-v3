@@ -16,15 +16,16 @@ import java.util.List;
 import java.util.UUID;
 
 @Entity
-@Getter @Setter @NoArgsConstructor @AllArgsConstructor
-@JsonIgnoreProperties({
-        "hibernateLazyInitializer",
-        "handler",
-        "specialty"
-})
-@Table(name="appointments")
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
+@JsonIgnoreProperties({"hibernateLazyInitializer", "handler", "specialty"})
+@Table(name = "appointments")
 public class Appointment {
-    @Id @GeneratedValue(strategy=GenerationType.IDENTITY)
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
     private String reason;
@@ -35,6 +36,8 @@ public class Appointment {
     @JsonFormat(pattern = "HH:mm")
     private LocalTime appointmentTime;
 
+    // ✅ Đặt unique, không nullable để tránh trùng mã
+    @Column(name = "appointment_no", unique = true, nullable = false, length = 50)
     private String appointmentNo;
 
     @CreationTimestamp
@@ -45,33 +48,29 @@ public class Appointment {
     private AppointmentStatus status;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name="patient_id")
-    @JsonIgnoreProperties({"hibernateLazyInitializer","handler"})
+    @JoinColumn(name = "patient_id")
+    @JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
     private User patient;
 
-
-    // Bác sĩ (trùng với shift.doctor để tiện truy vấn)
-    @ManyToOne(fetch = FetchType.LAZY) @JoinColumn(name="doctor_id")
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "doctor_id")
     private Doctor doctor;
 
-    // Chuyên khoa
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name="specialty_id", nullable=false)
+    @JoinColumn(name = "specialty_id", nullable = false)
     private Specialty specialty;
 
-
-    // Thông tin người khám trong lịch
-    @OneToMany(mappedBy="appointment", cascade=CascadeType.ALL, orphanRemoval=true)
-    @JsonIgnoreProperties({"appointment","owner"})
+    @OneToMany(mappedBy = "appointment", cascade = CascadeType.ALL, orphanRemoval = true)
+    @JsonIgnoreProperties({"appointment", "owner"})
     private List<PatientInformation> patientInfos = new ArrayList<>();
 
-    //  GẮN CA KHÁM
-    @ManyToOne(fetch = FetchType.LAZY) @JoinColumn(name="shift_id")
-    @JsonIgnoreProperties({"appointments","doctor"})
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "shift_id")
+    @JsonIgnoreProperties({"appointments", "doctor"})
     private DoctorShift shift;
 
-    //  Ai xác nhận (lễ tân)
-    @ManyToOne(fetch = FetchType.LAZY) @JoinColumn(name="confirmed_by")
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "confirmed_by")
     @JsonIgnoreProperties({"password"})
     private User confirmedBy;
 
@@ -87,17 +86,16 @@ public class Appointment {
     private LocalTime actualEndTime;
     private Boolean checkedIn = false;
 
-
     @Enumerated(EnumType.STRING)
     private AppointmentType type = AppointmentType.OFFLINE;
 
-    private String meetingUrl;  // Link Jitsi phòng khám online
-    private String joinCode;    // Mã join để bảo mật phòng
+    @Column(length = 2000)
+    private String meetingUrl; // Link Jitsi hoặc link thanh toán
+    private String joinCode;
 
-
-
-    public void generateAppointmentNo() {
-        this.appointmentNo = UUID.randomUUID().toString().substring(0,10);
+    // ✅ Sinh mã duy nhất theo prefix (ONL/OFF) và UUID
+    public void generateAppointmentNo(AppointmentType type) {
+        String prefix = (type == AppointmentType.ONLINE) ? "ONL" : "OFF";
+        this.appointmentNo = prefix + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
     }
 }
-
