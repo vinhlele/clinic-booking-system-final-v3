@@ -17,7 +17,7 @@ import java.time.LocalDate;
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/v1/shifts")
+@RequestMapping("/shifts")
 @RequiredArgsConstructor
 public class DoctorShiftController {
 
