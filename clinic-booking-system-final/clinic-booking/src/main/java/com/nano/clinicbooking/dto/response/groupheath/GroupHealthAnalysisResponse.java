@@ -1,5 +1,6 @@
-package com.nano.clinicbooking.dto.response;
+package com.nano.clinicbooking.dto.response.groupheath;
 
+import com.nano.clinicbooking.dto.response.DoctorSuggestionDto;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;

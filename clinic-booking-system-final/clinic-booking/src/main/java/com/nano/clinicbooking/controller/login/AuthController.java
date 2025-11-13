@@ -61,6 +61,19 @@ public class AuthController {
             User user = userRepository.findByEmail(login.getEmail())
                     .orElseThrow(() -> new RuntimeException("Invalid email or password"));
 
+            // 2) Nếu tài khoản đã bị khóa -> trả mã 423 LOCKED + thông báo rõ ràng
+            if (Boolean.FALSE.equals(user.getIsEnable())) {
+                return ResponseEntity.status(423) // HttpStatus.LOCKED
+                        .body(new ApiResponse(
+                                "Tài khoản của bạn đã bị khóa (ví dụ: hủy lịch quá 3 lần). Vui lòng liên hệ Admin để mở khóa.",
+                                Map.of(
+                                        "banned", true,
+                                        "userId", user.getId(),
+                                        "email", user.getEmail(),
+                                        "reason", "Vi phạm chính sách (ví dụ: hủy lịch nhiều lần)" // tuỳ bạn muốn hiển thị gì
+                                )));
+            }
+
             // 2️⃣ Kiểm tra password (mã hoá BCrypt)
             if (!passwordEncoder.matches(login.getPassword(), user.getPassword())) {
                 return ResponseEntity.status(401)

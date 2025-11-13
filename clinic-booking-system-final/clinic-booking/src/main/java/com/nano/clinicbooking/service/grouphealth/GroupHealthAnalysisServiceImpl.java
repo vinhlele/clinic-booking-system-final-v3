@@ -1,13 +1,16 @@
-package com.nano.clinicbooking.service;
+package com.nano.clinicbooking.service.grouphealth;
 
 import com.nano.clinicbooking.dto.response.*;
+import com.nano.clinicbooking.dto.response.groupheath.GroupHealthAnalysisResponse;
+import com.nano.clinicbooking.dto.response.groupheath.GroupHealthMemberInfo;
 import com.nano.clinicbooking.enums.ShiftStatus;
 import com.nano.clinicbooking.model.*;
+import com.nano.clinicbooking.model.groupheath.GroupHealthRequest;
 import com.nano.clinicbooking.repository.*;
 import com.nano.clinicbooking.repository.appointment.AppointmentRepository;
 import com.nano.clinicbooking.repository.doctor.DoctorRepository;
 import com.nano.clinicbooking.repository.doctor.DoctorShiftRepository;
-import com.nano.clinicbooking.service.GroupHealthAnalysisService;
+import com.nano.clinicbooking.repository.grouphealth.GroupHealthRequestRepository;
 import com.nano.clinicbooking.utils.ExcelParser;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -16,7 +19,6 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.*;
-import java.util.stream.Collectors;
 
 @Slf4j
 @Service

@@ -1,4 +1,4 @@
-package com.nano.clinicbooking.dto.response;
+package com.nano.clinicbooking.dto.response.groupheath;
 
 import lombok.AllArgsConstructor;
 import lombok.Data;

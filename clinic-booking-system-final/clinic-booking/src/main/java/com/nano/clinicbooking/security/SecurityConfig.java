@@ -75,6 +75,8 @@ public class SecurityConfig {
                         // Cho phép GET danh sách chuyên khoa (hiển thị công khai)
                         .requestMatchers(HttpMethod.GET, "/api/v1/specialties/all").permitAll()
 
+                        .requestMatchers("/api/public/**").permitAll()
+
                         //  Các request khác yêu cầu JWT hợp lệ
                         .anyRequest().authenticated()
                 )
@@ -109,8 +111,11 @@ public class SecurityConfig {
                             res.setStatus(200);
                         })
                 )
+
+
                 .httpBasic(httpBasic -> httpBasic.disable())
                 .formLogin(form -> form.disable());
+
 
 
 

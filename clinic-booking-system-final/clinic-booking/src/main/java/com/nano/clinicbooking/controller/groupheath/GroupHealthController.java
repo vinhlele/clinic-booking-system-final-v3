@@ -1,10 +1,10 @@
-package com.nano.clinicbooking.controller;
+package com.nano.clinicbooking.controller.groupheath;
 
-import com.nano.clinicbooking.dto.request.GroupHealthRequestUploadRequest;
-import com.nano.clinicbooking.dto.response.GroupHealthAnalysisResponse;
-import com.nano.clinicbooking.dto.response.GroupHealthRequestResponse;
-import com.nano.clinicbooking.service.GroupHealthAnalysisService;
-import com.nano.clinicbooking.service.GroupHealthRequestService;
+import com.nano.clinicbooking.dto.request.groupheath.GroupHealthRequestUploadRequest;
+import com.nano.clinicbooking.dto.response.groupheath.GroupHealthAnalysisResponse;
+import com.nano.clinicbooking.dto.response.groupheath.GroupHealthRequestResponse;
+import com.nano.clinicbooking.service.grouphealth.GroupHealthAnalysisService;
+import com.nano.clinicbooking.service.grouphealth.GroupHealthRequestService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
