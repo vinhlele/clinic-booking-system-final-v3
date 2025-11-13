@@ -11,4 +11,6 @@ public interface DoctorGroupHealthService {
     List<DoctorGroupAssignmentView> getAssignmentsForDoctor(Long doctorId, LocalDate date);
 
     String uploadResultFile(Long requestId, int partIndex, Long doctorId, MultipartFile file) throws Exception;
+
+    String uploadWholeGroupResult(Long requestId, Long doctorId, MultipartFile file) throws Exception;
 }
