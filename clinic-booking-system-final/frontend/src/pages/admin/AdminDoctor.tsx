@@ -7,11 +7,11 @@ import { fetchDoctorsAll, fetchDoctorsBySpecialty, fetchDoctorById, createDoctor
 import { fetchSpecialties,  type Specialty } from "../../api/specialty";
 
 /** HREF yêu cầu */
-const LIST_ALL_PATH = "/doctors";
-const BY_SPEC_BASE = "/doctors/by-specialty";
+const LIST_ALL_PATH = "/admin/doctors";
+const BY_SPEC_BASE = "/admin/doctors/by-specialty";
 const CREATE_PATH = "/admin/create-user";             // href tạo mới
-const DETAIL_RE = /^\/doctors\/(\d+)$/;         // /doctors/:id
-const UPDATE_RE = /^\/update-doctor\/(\d+)$/;   // /update-doctor/:id
+const DETAIL_RE = /^\/admin\/doctors\/(\d+)$/;         // /admin/doctors/:id
+const UPDATE_RE = /^\/admin\/update-doctor\/(\d+)$/;   // /admin/update-doctor/:id
 
 type SortKey = "all" | "by-specialty";
 
@@ -175,8 +175,8 @@ export default function AdminDoctor() {
 
   const openDetailById = async (id: number) => {
     try {
-      const inList = doctors.find((d) => d.id === id);
-      const doc = inList ?? (await fetchDoctorById(id));
+      // luôn fetch chi tiết để đảm bảo có specialtyId, degree...
+      const doc = await fetchDoctorById(id);
       setDetailDoctor(doc);
       setShowDetail(true);
     } catch (err) {
@@ -193,14 +193,14 @@ export default function AdminDoctor() {
 
   const openUpdateById = async (id: number) => {
     try {
-      const inList = doctors.find((d) => d.id === id);
-      const doc = inList ?? (await fetchDoctorById(id));
+      // luôn gọi API lấy chi tiết để có đủ dữ liệu (đặc biệt specialtyId)
+      const doc = await fetchDoctorById(id);
       setUpdateDoctorEntity(doc);
       setUpdateForm({
         fullName: doc.fullName || "",
         phoneNumber: doc.phoneNumber || "",
         gender: (doc.gender as "Male" | "Female" | "Other") || "Other",
-        specialtyId: doc.specialtyId || 0,
+        specialtyId: doc.specialtyId ?? doc.specialty?.id ?? 0,
         degree: (doc as any).degree || "",
         description: (doc as any).description || "",
         experience: (doc as any).experience || "",
@@ -376,7 +376,7 @@ const submitCreate = async (e: React.FormEvent) => {
                         variant="outline-primary"
                         onClick={(e: React.MouseEvent) => {
                           e.preventDefault();
-                          navigate(`/doctors/${d.id}`);
+                          navigate(`/admin/doctors/${d.id}`);
                         }}
                       >
                         Detail
@@ -386,7 +386,7 @@ const submitCreate = async (e: React.FormEvent) => {
                         variant="outline-secondary"
                         onClick={(e: React.MouseEvent) => {
                           e.preventDefault();
-                          navigate(`/update-doctor/${d.id}`);
+                          navigate(`/admin/update-doctor/${d.id}`);
                         }}
                       >
                         Update
@@ -584,10 +584,13 @@ const submitCreate = async (e: React.FormEvent) => {
                     <Form.Label>Specialty</Form.Label>
                     <Form.Select
                       name="specialtyId"
-                      value={updateForm.specialtyId || 0}
+                      value={updateForm.specialtyId || updateDoctorEntity?.specialtyId || 0}
                       onChange={onUpdateChange}
                       required
-                      isInvalid={!!updateForm.specialtyId && !specialties.find(s => s.id === updateForm.specialtyId)}
+                      isInvalid={
+                        !!updateForm.specialtyId &&
+                        !specialties.find(s => s.id === updateForm.specialtyId)
+                      }
                     >
                       <option value={0} disabled>Select specialty</option>
                       {specialties.map((s) => (
@@ -644,7 +647,14 @@ const submitCreate = async (e: React.FormEvent) => {
             </div>
             <div className="d-flex gap-2">
               <Button variant="outline-secondary" onClick={closeUpdate} disabled={savingUpdate}>Cancel</Button>
-              <Button type="submit" disabled={savingUpdate || !updateForm.fullName || !updateForm.specialtyId}>
+              <Button
+                type="submit"
+                disabled={
+                  savingUpdate ||
+                  !updateForm.fullName ||
+                  (!updateForm.specialtyId && !updateDoctorEntity?.specialtyId)
+                }
+              >
                 {savingUpdate ? "Saving..." : "Update"}
               </Button>
             </div>

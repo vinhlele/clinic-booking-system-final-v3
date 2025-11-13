@@ -11,8 +11,8 @@ import {
 } from "../../api/specialty";
 
 // ====== Paths (khớp routing đang dùng) =====================================
-const LIST_PATH = "/specialties/all";
-const CREATE_PATH = "/specialties/create";
+const LIST_PATH = "/admin/specialties";
+const CREATE_PATH = "/admin/specialties/create";
 const UPDATE_RE = /\/update\/(\d+)$/; // .../specialties/update/:id
 // ===========================================================================
 
@@ -115,7 +115,7 @@ export default function AdminSpecialty() {
   const startUpdate = (sp: Specialty) => {
     setEditing(sp); // cảm giác mở nhanh
     setForm({ name: sp.name, description: sp.description });
-    navigate(`/specialties/update/${sp.id}`); // <<< href theo yêu cầu
+    navigate(`/admin/specialties/update/${sp.id}`); // <<< href theo yêu cầu
   };
 
   // Close modal
@@ -218,7 +218,7 @@ export default function AdminSpecialty() {
                       variant="outline-secondary"
                       size="sm"
                       as={Link}
-                      to={`/specialties/update/${s.id}`} // <<< href update
+                      to={`/admin/specialties/update/${s.id}`} // <<< href update
                       onClick={(e: React.MouseEvent) => {
                         e.preventDefault();
                         startUpdate(s);

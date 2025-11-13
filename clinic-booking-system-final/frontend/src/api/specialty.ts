@@ -44,3 +44,18 @@ export async function updateSpecialty(id: number, payload: SpecialtyUpdatePayloa
   if (arr.length) return arr[0] as Specialty;
   return (res.data?.data ?? res.data) as Specialty;
 }
+
+/**
+ * Fetch specialty by ID from /all endpoint and filter
+ * (Backend doesn't have /{id} endpoint, so we fetch all and filter)
+ */
+export async function fetchSpecialtyById(id: number): Promise<Specialty | null> {
+  try {
+    const specialties = await fetchSpecialties();
+    const specialty = specialties.find(s => s.id === id);
+    return specialty || null;
+  } catch (error) {
+    console.error('Error fetching specialty:', error);
+    return null;
+  }
+}
