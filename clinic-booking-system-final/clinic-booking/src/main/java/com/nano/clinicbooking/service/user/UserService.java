@@ -8,6 +8,7 @@ import com.nano.clinicbooking.model.User;
 import com.nano.clinicbooking.repository.search_user.UserRepository;
 import com.nano.clinicbooking.dto.request.RegistrationRequest;
 import com.nano.clinicbooking.dto.request.UserUpdateRequest;
+import com.nano.clinicbooking.service.email.send_register.AiEmailService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import java.util.List;
@@ -16,16 +17,17 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 public class UserService implements IUserService {
-
+    private final AiEmailService aiEmailService;// moi them
     private final UserRepository userRepository;
     private final UserFactory userFactory;
     private final EntityConverter<User, UserDto> entityConverter;
 
     @Override
     public User register(RegistrationRequest request) {
-        return userFactory.createUser(request);
-    }
-
+            User user = userFactory.createUser(request);
+            aiEmailService.sendRegisterSuccessEmail(user);
+            return user;
+        } // moi thay doi
     @Override
     public User update(Long userId, String role, UserUpdateRequest request) {
         if (!"Patient".equals(role)) {

@@ -1,5 +1,6 @@
 package com.nano.clinicbooking.security;
 
+import com.nano.clinicbooking.service.login.CustomOidcUserService;
 import com.nano.clinicbooking.service.login.FacebookOAuth2UserService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
@@ -74,6 +75,8 @@ public class SecurityConfig {
 
                         // Cho phép GET danh sách chuyên khoa (hiển thị công khai)
                         .requestMatchers(HttpMethod.GET, "/api/v1/specialties/all").permitAll()
+                        //  Cho phép chatbot  cần đăng nhập
+                        .requestMatchers(HttpMethod.POST, "/api/v1/chat/ask").authenticated()
 
                         .requestMatchers("/api/public/**").permitAll()
 
