@@ -15,7 +15,7 @@ import java.util.List;
 
 
 @RestController
-@RequestMapping("/api/admin/group-health")
+@RequestMapping("/admin/group-health")
 @RequiredArgsConstructor
 public class GroupHealthAdminController {
 

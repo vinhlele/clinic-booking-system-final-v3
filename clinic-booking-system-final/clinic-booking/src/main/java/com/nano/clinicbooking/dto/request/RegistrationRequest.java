@@ -17,6 +17,7 @@ public class RegistrationRequest {
     private String experience;
     private String degree;
     private String description;
+    private Double consultationFee;
 
 
 }

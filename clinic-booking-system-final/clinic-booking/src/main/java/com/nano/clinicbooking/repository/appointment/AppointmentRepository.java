@@ -46,6 +46,8 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
 
     long countByShiftId(Long shiftId);
 
+    Optional<Appointment> findByAppointmentNo(String appointmentNo);
+
 
 }
 
