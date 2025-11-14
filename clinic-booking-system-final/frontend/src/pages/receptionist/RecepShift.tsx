@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Button, Card, Form, Spinner } from "react-bootstrap";
 import { http } from "../../api/http";
 import { fetchDoctorsAll, type Doctor } from "../../api/doctor";
@@ -7,6 +7,7 @@ import type { Appointment } from "../../api/appointment";
 import "../../styles/shift.css";
 
 type ShiftType = "MORNING" | "AFTERNOON" | "EVENING" | string;
+type UnknownRecord = Record<string, unknown>;
 
 type ShiftItem = {
   id: number;
@@ -17,11 +18,40 @@ type ShiftItem = {
   specialtyName?: string;
 };
 
+type DoctorInShift = {
+  shiftId: number;
+  doctorId?: number;
+  doctorName: string;
+};
+
+type TableRow = {
+  key: string;
+  shiftLabel: string;
+  shiftType: string;
+  shiftDate: string;
+  specialtyName: string;
+  doctor: DoctorInShift;
+  showShiftCell: boolean;
+  shiftRowSpan: number;
+  showSpecialtyCell: boolean;
+  specialtyRowSpan: number;
+};
+
+const SHIFT_LABEL: Record<string, string> = {
+  MORNING: "Morning",
+  AFTERNOON: "Afternoon",
+  EVENING: "Evening",
+};
+
 function toISODateInput(d: Date): string {
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, "0");
   const day = String(d.getDate()).padStart(2, "0");
   return `${y}-${m}-${day}`;
+}
+
+function isRecord(value: unknown): value is UnknownRecord {
+  return typeof value === "object" && value !== null;
 }
 
 export default function RecepShift() {
@@ -38,17 +68,19 @@ export default function RecepShift() {
     setError("");
     try {
       const res = await http.get(`/shifts/by-date?date=${encodeURIComponent(targetDate)}`);
-      const data = Array.isArray(res.data?.data)
+      const raw = Array.isArray(res.data?.data)
         ? res.data.data
         : Array.isArray(res.data)
         ? res.data
         : [];
-      const normalized = (data || []).map(normalizeShiftItem);
+      const data = Array.isArray(raw) ? (raw as unknown[]) : [];
+      const normalized = data.map(normalizeShiftItem);
       setShifts(normalized);
       // Load appointments for all shifts
       await loadAppointmentsForShifts(normalized);
-    } catch (e: any) {
-      setError(e?.message || "Failed to load shifts");
+    } catch (e: unknown) {
+      const message = e instanceof Error ? e.message : "Failed to load shifts";
+      setError(message);
       setShifts([]);
     } finally {
       setLoading(false);
@@ -60,17 +92,19 @@ export default function RecepShift() {
     setError("");
     try {
       const res = await http.get(`/shifts/by-doctor/${doctorId}?date=${encodeURIComponent(targetDate)}`);
-      const data = Array.isArray(res.data?.data)
+      const raw = Array.isArray(res.data?.data)
         ? res.data.data
         : Array.isArray(res.data)
         ? res.data
         : [];
-      const normalized = (data || []).map(normalizeShiftItem);
+      const data = Array.isArray(raw) ? (raw as unknown[]) : [];
+      const normalized = data.map(normalizeShiftItem);
       setShifts(normalized);
       // Load appointments for all shifts
       await loadAppointmentsForShifts(normalized);
-    } catch (e: any) {
-      setError(e?.message || "Failed to load shifts by doctor");
+    } catch (e: unknown) {
+      const message = e instanceof Error ? e.message : "Failed to load shifts by doctor";
+      setError(message);
       setShifts([]);
     } finally {
       setLoading(false);
@@ -94,20 +128,46 @@ export default function RecepShift() {
         appointmentsMap[shiftId] = appointments;
       });
       setShiftAppointments(appointmentsMap);
-    } catch (e: any) {
+    } catch (e: unknown) {
       console.error("Failed to load appointments:", e);
     }
   }
 
-  function normalizeShiftItem(raw: any): ShiftItem {
+  function normalizeShiftItem(raw: unknown): ShiftItem {
+    const source = isRecord(raw) ? raw : {};
+    const doctorSource = isRecord(source.doctor) ? source.doctor : undefined;
+    const specialtySource = isRecord(source.specialty) ? source.specialty : undefined;
+    const specialtyName =
+      (typeof source.specialtyName === "string" && source.specialtyName) ||
+      (specialtySource && typeof specialtySource["name"] === "string" && (specialtySource["name"] as string)) ||
+      (doctorSource && typeof doctorSource["specialtyName"] === "string" && (doctorSource["specialtyName"] as string)) ||
+      undefined;
+
     return {
-      id: Number(raw.id),
-      date: raw.date || raw.shiftDate || "",
-      shift: raw.shift || raw.shiftType || raw.type || "",
-      doctorId: Number(raw.doctorId ?? raw.doctor?.id ?? 0),
-      doctorName: raw.doctorName || raw.doctor?.fullName || raw.doctor?.name || "",
-      specialtyName: raw.specialtyName || raw.specialty?.name || raw.doctor?.specialtyName || null,
-    } as ShiftItem;
+      id: Number(source.id ?? 0),
+      date:
+        (typeof source.date === "string" && source.date) ||
+        (typeof source.shiftDate === "string" && source.shiftDate) ||
+        "",
+      shift:
+        (typeof source.shift === "string" && source.shift) ||
+        (typeof source.shiftType === "string" && source.shiftType) ||
+        (typeof source.type === "string" && source.type) ||
+        "",
+      doctorId: Number(
+        typeof source.doctorId === "number"
+          ? source.doctorId
+          : doctorSource && typeof doctorSource["id"] === "number"
+          ? (doctorSource["id"] as number)
+          : 0
+      ),
+      doctorName:
+        (typeof source.doctorName === "string" && source.doctorName) ||
+        (doctorSource && typeof doctorSource["fullName"] === "string" && (doctorSource["fullName"] as string)) ||
+        (doctorSource && typeof doctorSource["name"] === "string" && (doctorSource["name"] as string)) ||
+        "",
+      specialtyName,
+    };
   }
 
   // Load doctors and initial data
@@ -138,6 +198,88 @@ export default function RecepShift() {
     setSelectedDoctorId("");
     // This will trigger the useEffect to reload all
   };
+
+  const tableRows = useMemo(() => {
+    type SpecialtyGroup = { name: string; doctors: DoctorInShift[] };
+    type ShiftGroup = {
+      key: string;
+      shiftType: string;
+      shiftLabel: string;
+      date: string;
+      specialties: Map<string, SpecialtyGroup>;
+    };
+
+    const shiftMap = new Map<string, ShiftGroup>();
+
+    shifts.forEach((shift) => {
+      const shiftType = shift.shift || "UNKNOWN";
+      const key = `${shift.date || ""}__${shiftType}`;
+      let shiftGroup = shiftMap.get(key);
+      if (!shiftGroup) {
+        shiftGroup = {
+          key,
+          shiftType,
+          shiftLabel: SHIFT_LABEL[shiftType] ?? shiftType,
+          date: shift.date,
+          specialties: new Map<string, SpecialtyGroup>(),
+        };
+        shiftMap.set(key, shiftGroup);
+      }
+
+      const specialtyName = shift.specialtyName || "—";
+      let specialtyGroup = shiftGroup.specialties.get(specialtyName);
+      if (!specialtyGroup) {
+        specialtyGroup = { name: specialtyName, doctors: [] };
+        shiftGroup.specialties.set(specialtyName, specialtyGroup);
+      }
+
+      specialtyGroup.doctors.push({
+        shiftId: shift.id,
+        doctorId: shift.doctorId,
+        doctorName: shift.doctorName || "—",
+      });
+    });
+
+    const rows: TableRow[] = [];
+
+    shiftMap.forEach((group) => {
+      const specialties = Array.from(group.specialties.values()).sort((a, b) =>
+        a.name.localeCompare(b.name)
+      );
+      const totalDoctorRows =
+        specialties.reduce((sum, spec) => sum + Math.max(spec.doctors.length, 1), 0) || 1;
+
+      let isFirstRowOfShift = true;
+
+      specialties.forEach((spec) => {
+        const doctors = spec.doctors.length
+          ? spec.doctors
+          : [{ shiftId: -1, doctorName: "—", appointments: [] }];
+        const specialtyRowSpan = Math.max(doctors.length, 1);
+        let isFirstDoctorOfSpec = true;
+
+        doctors.forEach((doctor, index) => {
+          rows.push({
+            key: `${group.key}-${spec.name}-${doctor.shiftId}-${index}`,
+            shiftLabel: group.shiftLabel,
+            shiftType: group.shiftType,
+            shiftDate: group.date,
+            specialtyName: spec.name,
+            doctor,
+            showShiftCell: isFirstRowOfShift,
+            shiftRowSpan: isFirstRowOfShift ? totalDoctorRows : 0,
+            showSpecialtyCell: isFirstDoctorOfSpec,
+            specialtyRowSpan: isFirstDoctorOfSpec ? specialtyRowSpan : 0,
+          });
+
+          isFirstRowOfShift = false;
+          isFirstDoctorOfSpec = false;
+        });
+      });
+    });
+
+    return rows;
+  }, [shifts, shiftAppointments]);
 
   return (
     <div className="shift-wrap">
@@ -189,45 +331,53 @@ export default function RecepShift() {
           <table className="shift-table table table-bordered align-middle">
             <thead>
               <tr>
-                <th className="col-doctor">Doctor</th>
-                <th className="col-spec">Specialty</th>
                 <th className="col-shift">Shift</th>
+                <th className="col-spec">Specialty</th>
+                <th className="col-doctor">Doctor</th>
                 <th className="col-day">Appointments</th>
               </tr>
             </thead>
             <tbody>
-              {shifts.length === 0 && (
+              {tableRows.length === 0 && (
                 <tr>
                   <td colSpan={4} className="text-center">
                     {loading ? "Loading..." : "No data"}
                   </td>
                 </tr>
               )}
-              {shifts.map((shift) => {
-                const appointments = shiftAppointments[shift.id] || [];
+              {tableRows.map((row) => {
+                const appointmentsForDoctor = shiftAppointments[row.doctor.shiftId] || [];
+                const sortedAppointments = [...appointmentsForDoctor].sort((a, b) => {
+                  const timeA = a.appointmentTime || "";
+                  const timeB = b.appointmentTime || "";
+                  return timeA.localeCompare(timeB);
+                });
                 return (
-                  <tr key={shift.id}>
-                    <td className="fw-semibold">{shift.doctorName}</td>
-                    <td>{shift.specialtyName || "—"}</td>
-                    <td>{shift.shift}</td>
+                  <tr key={row.key}>
+                    {row.showShiftCell && (
+                      <td rowSpan={row.shiftRowSpan} className="align-middle">
+                        <div className="fw-semibold text-uppercase">{row.shiftLabel}</div>
+                        <div className="text-muted small">{row.shiftDate}</div>
+                      </td>
+                    )}
+                    {row.showSpecialtyCell && (
+                      <td rowSpan={row.specialtyRowSpan} className="align-middle">
+                        {row.specialtyName}
+                      </td>
+                    )}
+                    <td className="fw-semibold">{row.doctor.doctorName}</td>
                     <td className="cell">
-                      {appointments.length > 0 ? (
+                      {sortedAppointments.length > 0 ? (
                         <div className="cell-inner">
                           <div className="appt-list">
-                            {appointments
-                              .sort((a, b) => {
-                                const timeA = a.appointmentTime || "";
-                                const timeB = b.appointmentTime || "";
-                                return timeA.localeCompare(timeB);
-                              })
-                              .map((appt) => (
-                                <AppointmentChip
-                                  key={appt.id}
-                                  time={appt.appointmentTime}
-                                  patient={appt.patientName}
-                                  status={appt.status}
-                                />
-                              ))}
+                            {sortedAppointments.map((appt) => (
+                              <AppointmentChip
+                                key={appt.id}
+                                time={appt.appointmentTime}
+                                patient={appt.patientName}
+                                status={appt.status}
+                              />
+                            ))}
                           </div>
                         </div>
                       ) : (

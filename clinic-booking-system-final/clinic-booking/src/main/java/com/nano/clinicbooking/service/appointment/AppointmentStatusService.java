@@ -102,7 +102,9 @@ public class AppointmentStatusService {
 
         Optional.ofNullable(appointment.getSlot()).ifPresent(slot -> {
             slot.setStatus(SlotStatus.AVAILABLE);
+            slot.setAppointment(null);
             slotRepo.save(slot);
+            appointment.setSlot(null);
         });
     }
 
@@ -150,7 +152,9 @@ public class AppointmentStatusService {
         // 5) Trả slot về AVAILABLE
         Optional.ofNullable(appointment.getSlot()).ifPresent(slot -> {
             slot.setStatus(SlotStatus.AVAILABLE);
+            slot.setAppointment(null);
             slotRepo.save(slot);
+            appointment.setSlot(null);
         });
     }
 

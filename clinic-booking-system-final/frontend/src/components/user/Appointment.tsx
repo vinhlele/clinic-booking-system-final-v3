@@ -1,10 +1,10 @@
 import { Card } from 'react-bootstrap';
 
 interface AppointmentProps {
-  user: any;
+  user?: any;
 }
 
-const Appointment: React.FC<AppointmentProps> = ({ user }) => {
+const Appointment: React.FC<AppointmentProps> = () => {
   return (
     <div>
       <h4 className="mb-4">Lịch hẹn</h4>

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Button, Card, Dropdown, DropdownButton, Form, Spinner } from "react-bootstrap";
+import { Card, Dropdown, DropdownButton, Form, Spinner } from "react-bootstrap";
 import { fetchShiftsInWeek, type AdminShift } from "../../api/shift";
 import { fetchSpecialties, type Specialty } from "../../api/specialty";
 import "../../styles/shift.css";
@@ -27,16 +27,6 @@ function formatDM(date: Date) {
   const dd = String(date.getDate()).padStart(2, "0");
   const mm = String(date.getMonth() + 1).padStart(2, "0");
   return `${dd}/${mm}`;
-}
-function prevWeek(iso: string) {
-  const d = new Date(iso);
-  d.setDate(d.getDate() - 7);
-  return toISO(d);
-}
-function nextWeek(iso: string) {
-  const d = new Date(iso);
-  d.setDate(d.getDate() + 7);
-  return toISO(d);
 }
 
 export default function AdminDoctorShifts() {
@@ -88,15 +78,18 @@ export default function AdminDoctorShifts() {
   }, [items, currentSpecId, specialties]);
 
   const grid = useMemo(() => {
-    const map: Record<string, Record<string, AdminShift[]>> = {
+    const map: Record<typeof slotOrder[number], Record<string, AdminShift[]>> = {
       MORNING: {},
       AFTERNOON: {},
       EVENING: {},
-    } as any;
+    };
+    const normalizeSlot = (value: string | undefined): typeof slotOrder[number] => {
+      if (value === "AFTERNOON" || value === "EVENING") return value;
+      return "MORNING";
+    };
     for (const it of filtered) {
       const date = it.date;
-      const slot = it.shiftType as any;
-      if (!map[slot]) map[slot] = {};
+      const slot = normalizeSlot(it.shiftType);
       if (!map[slot][date]) map[slot][date] = [];
       map[slot][date].push(it);
     }

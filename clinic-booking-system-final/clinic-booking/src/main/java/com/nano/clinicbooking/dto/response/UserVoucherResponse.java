@@ -19,4 +19,6 @@ public class UserVoucherResponse {
     private LocalDateTime expiryDate;
     private LocalDateTime issuedAt;
     private Boolean used;
+    private Long userId;
+    private String userFullName;
 }

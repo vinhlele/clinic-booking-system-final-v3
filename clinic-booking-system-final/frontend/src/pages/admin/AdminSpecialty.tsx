@@ -1,7 +1,7 @@
 // src/pages/admin/AdminSpecialty.tsx
 import { useEffect, useMemo, useState } from "react";
 import { Button, Card, Col, Dropdown, DropdownButton, Form, Modal, Row, Spinner } from "react-bootstrap";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import axios from "axios";
 import {
   fetchSpecialties,
@@ -13,14 +13,23 @@ import {
 // ====== Paths (khớp routing đang dùng) =====================================
 const LIST_PATH = "/admin/specialties";
 const CREATE_PATH = "/admin/specialties/create";
-const UPDATE_RE = /\/update\/(\d+)$/; // .../specialties/update/:id
+const UPDATE_RE = /\/admin\/specialties\/update\/(\d+)$/; // .../specialties/update/:id
 // ===========================================================================
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null;
 
 // Helper chuẩn hoá message lỗi (không dùng any trong catch)
 function getErrMsg(err: unknown): string {
   if (axios.isAxiosError(err)) {
-    const msg = (err.response?.data as any)?.message;
-    return msg ?? err.message ?? "Request failed";
+    const data = err.response?.data;
+    const message =
+      typeof data === "string"
+        ? data
+        : isRecord(data) && typeof data.message === "string"
+        ? (data.message as string)
+        : undefined;
+    return message ?? err.message ?? "Request failed";
   }
   if (err instanceof Error) return err.message;
   try {
@@ -180,8 +189,6 @@ export default function AdminSpecialty() {
 
         <Col xs="12" md="6" className="d-flex justify-content-md-end mt-2 mt-md-0">
           <Button
-            as={Link}
-            to={`${CREATE_PATH}`}
             onClick={(e: React.MouseEvent) => {
               e.preventDefault();
               openCreate();
@@ -217,8 +224,6 @@ export default function AdminSpecialty() {
                     <Button
                       variant="outline-secondary"
                       size="sm"
-                      as={Link}
-                      to={`/admin/specialties/update/${s.id}`} // <<< href update
                       onClick={(e: React.MouseEvent) => {
                         e.preventDefault();
                         startUpdate(s);

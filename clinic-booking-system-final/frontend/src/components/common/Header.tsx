@@ -64,9 +64,7 @@ export default function Header(){
             <>
             <NavLink to="/appointment" className="btn login">Đặt lịch khám</NavLink>
             <NavDropdown className="btn login login--ghost" title={user?.fullName || 'User'} id="user-dropdown">
-              <NavDropdown.Item as={Link} to="/users/me">Xem thông tin</NavDropdown.Item>
-              <NavDropdown.Item as={Link} to="/vouchers">Xem voucher</NavDropdown.Item>
-              <NavDropdown.Divider />
+              <NavDropdown.Item as={Link} to="/patient/profile">Xem thông tin</NavDropdown.Item><NavDropdown.Divider />
               <NavDropdown.Item onClick={() => { logout(); }}>Đăng xuất</NavDropdown.Item>
             </NavDropdown>
             </>

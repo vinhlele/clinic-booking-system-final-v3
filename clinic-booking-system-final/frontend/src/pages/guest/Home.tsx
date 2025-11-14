@@ -3,6 +3,7 @@ import FeaturesSection from '../../components/home/FeaturesSection';
 import DifferenceSection from '../../components/home/DifferenceSection';
 import ServicesSection from '../../components/home/ServicesSection';
 import DoctorsSection from '../../components/home/DoctorsSection';
+import UpcomingEvents from '../../components/home/UpcomingEvents';
 
 export default function Home(){
   return (
@@ -12,6 +13,7 @@ export default function Home(){
       <DifferenceSection />
       <ServicesSection />
       <DoctorsSection />
+      <UpcomingEvents />
     </>
   );
 }

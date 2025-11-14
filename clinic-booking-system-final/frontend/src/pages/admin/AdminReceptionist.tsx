@@ -4,14 +4,23 @@ import { useLocation, useNavigate } from "react-router-dom";
 import axios from "axios";
 import { fetchReceptionistById, fetchReceptionistsAll, updateReceptionist, type Receptionist } from "../../api/receptionist";
 
-const LIST_ALL_PATH = "/admin/receptionists/all";
-const DETAIL_RE = /^\/receptionists\/(\d+)$/; // /receptionists/:id
-const UPDATE_RE = /^\/receptionists\/update\/(\d+)$/; // /receptionists/update/:id
+const LIST_ALL_PATH = "/admin/receptionists";
+const DETAIL_RE = /^\/admin\/receptionists\/(\d+)$/;
+const UPDATE_RE = /^\/admin\/receptionists\/update\/(\d+)$/;
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null;
 
 function getErrMsg(err: unknown): string {
   if (axios.isAxiosError(err)) {
-    const msg = (err.response?.data as any)?.message;
-    return msg ?? err.message ?? "Request failed";
+    const data = err.response?.data;
+    const message =
+      typeof data === "string"
+        ? data
+        : isRecord(data) && typeof data.message === "string"
+        ? (data.message as string)
+        : undefined;
+    return message ?? err.message ?? "Request failed";
   }
   if (err instanceof Error) return err.message;
   try { return JSON.stringify(err); } catch { return "Unknown error"; }
@@ -112,7 +121,7 @@ export default function AdminReceptionist() {
       setUpdateForm({
         fullName: entity.fullName || "",
         phoneNumber: entity.phoneNumber || "",
-        gender: (entity.gender as any) || "Other",
+        gender: entity.gender ?? "Other",
       });
       setShowUpdate(true);
     } catch (err) {
@@ -126,7 +135,7 @@ export default function AdminReceptionist() {
 
   // create handlers removed
 
-  const onUpdateChange = (e: React.ChangeEvent<any>) => {
+  const onUpdateChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
     const { name, value } = e.target;
     setUpdateForm((p) => ({ ...p, [name]: value }));
   };
@@ -183,8 +192,8 @@ export default function AdminReceptionist() {
                   <div className="d-flex align-items-start justify-content-between mb-2">
                     <Card.Title className="mb-0">{r.fullName}</Card.Title>
                     <div className="d-flex gap-2">
-                      <Button size="sm" variant="outline-primary" onClick={(e) => { e.preventDefault(); navigate(`/receptionists/${r.id}`); }}>Detail</Button>
-                      <Button size="sm" variant="outline-secondary" onClick={(e) => { e.preventDefault(); navigate(`/receptionists/update/${r.id}`); }}>Update</Button>
+                      <Button size="sm" variant="outline-primary" onClick={(e) => { e.preventDefault(); navigate(`/admin/receptionists/${r.id}`); }}>Detail</Button>
+                      <Button size="sm" variant="outline-secondary" onClick={(e) => { e.preventDefault(); navigate(`/admin/receptionists/update/${r.id}`); }}>Update</Button>
                     </div>
                   </div>
                   <div className="text-muted small mb-2">{r.email || "—"} · {r.phoneNumber || "—"}</div>
@@ -281,5 +290,3 @@ export default function AdminReceptionist() {
     </>
   );
 }
-
-

@@ -1,10 +1,10 @@
 import { Card } from 'react-bootstrap';
 
 interface ExaminationHistoryProps {
-  user: any;
+  user?: any;
 }
 
-const ExaminationHistory: React.FC<ExaminationHistoryProps> = ({ user }) => {
+const ExaminationHistory: React.FC<ExaminationHistoryProps> = () => {
   return (
     <div>
       <h4 className="mb-4">Lịch sử khám</h4>

@@ -1,11 +1,9 @@
 import { useEffect, useState, useMemo } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
-import { Container, Spinner, Alert, Row, Col, Card, Badge, Button, Carousel } from 'react-bootstrap';
+import { Container, Spinner, Alert, Row, Col, Card, Badge, Button } from 'react-bootstrap';
 import { fetchSpecialtyById, fetchSpecialties } from '../../api/specialty';
 import { fetchDoctorsBySpecialty, type Doctor } from '../../api/doctor';
 import type { Specialty } from '../../api/specialty';
-import DoctorFilterBar, { type DoctorFilter } from '../../components/specialty/DoctorFilterBar';
-import DoctorCardList from '../../components/specialty/DoctorCardList';
 import FAQAccordion, { getFAQsBySpecialtyId } from '../../components/specialty/FAQAccordion';
 import DoctorsSection from '../../components/home/DoctorsSection';
 import { useAuth } from '../../hooks/useAuth';
@@ -20,14 +18,6 @@ export default function SpecialtyDetail() {
   const [doctors, setDoctors] = useState<Doctor[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [authError, setAuthError] = useState(false);
-  const [filters, setFilters] = useState<DoctorFilter>({
-    name: '',
-    gender: '',
-    experience: '',
-    insurance: '',
-    shift: '',
-  });
 
   useEffect(() => {
     if (!id) {
@@ -46,7 +36,6 @@ export default function SpecialtyDetail() {
     const loadData = async () => {
       setLoading(true);
       setError(null);
-      setAuthError(false);
       
       try {
         // Fetch specialty and all specialties (public)
@@ -68,12 +57,10 @@ export default function SpecialtyDetail() {
         try {
           const doctorsData = await fetchDoctorsBySpecialty(specialtyId);
           setDoctors(doctorsData);
-          setAuthError(false);
         } catch (doctorErr: any) {
           // If 401/403, user needs to login
           const status = doctorErr?.response?.status || doctorErr?.status;
           if (status === 401 || status === 403) {
-            setAuthError(true);
             setDoctors([]);
             // Don't set error message for auth errors, we'll show a friendly message
           } else {
@@ -93,65 +80,10 @@ export default function SpecialtyDetail() {
     loadData();
   }, [id]);
 
-  const filteredDoctors = useMemo(() => {
-    let result = [...doctors];
-
-    // Filter by name
-    if (filters.name.trim()) {
-      const nameLower = filters.name.toLowerCase().trim();
-      result = result.filter(d => 
-        d.fullName.toLowerCase().includes(nameLower)
-      );
-    }
-
-    // Filter by gender
-    if (filters.gender) {
-      result = result.filter(d => d.gender === filters.gender);
-    }
-
-    // Filter by experience
-    if (filters.experience) {
-      result = result.filter(d => {
-        if (!d.experience) return false;
-        const exp = d.experience.toLowerCase();
-        const years = parseInt(exp.replace(/[^0-9]/g, '')) || 0;
-        
-        switch (filters.experience) {
-          case '0-5':
-            return years >= 0 && years < 5;
-          case '5-10':
-            return years >= 5 && years < 10;
-          case '10-15':
-            return years >= 10 && years < 15;
-          case '15+':
-            return years >= 15;
-          default:
-            return true;
-        }
-      });
-    }
-
-    return result;
-  }, [doctors, filters]);
-
   const faqs = useMemo(() => {
     if (!specialty) return [];
     return getFAQsBySpecialtyId(specialty.id);
   }, [specialty]);
-
-  const handleFilterChange = (newFilters: DoctorFilter) => {
-    setFilters(newFilters);
-  };
-
-  const handleResetFilters = () => {
-    setFilters({
-      name: '',
-      gender: '',
-      experience: '',
-      insurance: '',
-      shift: '',
-    });
-  };
 
   // Feature cards data based on specialty
   const featureCards = useMemo(() => {
@@ -342,8 +274,7 @@ export default function SpecialtyDetail() {
                       variant="outline-primary" 
                       size="sm" 
                       className="mt-3"
-                      as={Link}
-                      to={isAuthenticated ? `/appointment?specialtyId=${specialty.id}` : '/login'}
+                      onClick={() => navigate(isAuthenticated ? `/appointment?specialtyId=${specialty.id}` : '/login')}
                     >
                       Tìm hiểu thêm
                     </Button>
@@ -359,7 +290,7 @@ export default function SpecialtyDetail() {
       {doctors.length > 0 && (
         <section className="specialty-experts py-5">
           <Container>
-            <div className="text-center mb-5">
+            <div className="text-center">
               <h2 className="specialty-section-title">
                 Đội Ngũ <span className="text-primary">Chuyên Gia</span>
               </h2>
@@ -431,8 +362,7 @@ export default function SpecialtyDetail() {
                 <Col key={spec.id} xs={6} sm={4} md={3} lg={2}>
                   <Card 
                     className="h-100 specialty-partner-card border-0 shadow-sm text-center"
-                    as={Link}
-                    to={`/specialty/${spec.id}`}
+                    onClick={() => navigate(`/specialty/${spec.id}`)}
                     style={{ textDecoration: 'none', cursor: 'pointer' }}
                   >
                     <Card.Body className="p-3">

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Button, Card, Col, Form, Row, Spinner } from "react-bootstrap";
+import { Button, Card, Col, Form, Row } from "react-bootstrap";
 import { useNavigate } from "react-router-dom";
 import { createShift, fetchMyShifts, type CreateShiftPayload, type DoctorShift, type ShiftType } from "../../api/shift";
 
@@ -103,9 +103,10 @@ export default function CreateShift() {
         };
         await createShift(payload);
       }
-      navigate("/doctors/shifts?week=current", { replace: true });
-    } catch (e: any) {
-      setError(String(e?.message || e));
+      navigate("/doctor/shifts", { replace: true });
+    } catch (e: unknown) {
+      const message = e instanceof Error ? e.message : String(e);
+      setError(message);
     } finally {
       setSaving(false);
     }
@@ -213,5 +214,3 @@ export default function CreateShift() {
     </>
   );
 }
-
-

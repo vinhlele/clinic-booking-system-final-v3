@@ -1,5 +1,6 @@
 // src/pages/doctor/DoctorAppointment.tsx
 import { useEffect, useMemo, useState } from "react";
+import type { ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Button,
@@ -75,8 +76,9 @@ export default function DoctorAppointment() {
           ? await fetchShiftsByDoctorAndDate(doctorId, date)
           : await fetchMyShifts();
         setShifts(list || []);
-      } catch (e: any) {
-        setError(e?.message || "Failed to load shifts");
+      } catch (e: unknown) {
+        const message = e instanceof Error ? e.message : "Failed to load shifts";
+        setError(message);
         setShifts([]);
       }
     })();
@@ -102,8 +104,10 @@ export default function DoctorAppointment() {
           setError(res.error || "Failed to load appointments");
           setAppointments([]);
         }
-      } catch (e: any) {
-        setError(e?.message || "Failed to load appointments");
+      } catch (e: unknown) {
+        const message =
+          e instanceof Error ? e.message : "Failed to load appointments";
+        setError(message);
         setAppointments([]);
       } finally {
         setLoading(false);
@@ -130,7 +134,7 @@ export default function DoctorAppointment() {
     let list = [...appointments];
 
     if (status !== "ALL") {
-      list = list.filter((x) => normStatus(x.status as any) === status);
+      list = list.filter((x) => normStatus(x.status) === status);
     }
     if (search.trim()) {
       const q = search.trim().toLowerCase();
@@ -160,8 +164,10 @@ export default function DoctorAppointment() {
       } else {
         setError(res.error || "Failed to start appointment");
       }
-    } catch (e: any) {
-      setError(e?.message || "Failed to start appointment");
+    } catch (e: unknown) {
+      const message =
+        e instanceof Error ? e.message : "Failed to start appointment";
+      setError(message);
     } finally {
       setLoading(false);
     }
@@ -187,8 +193,10 @@ export default function DoctorAppointment() {
       } else {
         setError(res.error || "Failed to complete appointment");
       }
-    } catch (e: any) {
-      setError(e?.message || "Failed to complete appointment");
+    } catch (e: unknown) {
+      const message =
+        e instanceof Error ? e.message : "Failed to complete appointment";
+      setError(message);
     } finally {
       setLoading(false);
     }
@@ -291,7 +299,7 @@ export default function DoctorAppointment() {
                 <td>{a.appointmentTime}</td>
                 <td>{a.patientName || "N/A"}</td>
                 <td>
-                  <AppointmentStatus status={normStatus(a.status as any)} withBadge />
+                  <AppointmentStatus status={normStatus(a.status)} withBadge />
                 </td>
                 <td>
                   <Button
@@ -331,8 +339,17 @@ export default function DoctorAppointment() {
               <Detail label="Date">{viewItem.appointmentDate}</Detail>
               <Detail label="Time">{viewItem.appointmentTime}</Detail>
               <Detail label="Patient">{viewItem.patientName}</Detail>
+              <Detail label="Type">
+                {viewItem.type ? (
+                  <span className={`badge ${viewItem.type === "ONLINE" ? "bg-info" : "bg-secondary"}`}>
+                    {viewItem.type === "ONLINE" ? "Online" : "Offline"}
+                  </span>
+                ) : (
+                  "—"
+                )}
+              </Detail>
               <Detail label="Status">
-                <AppointmentStatus status={normStatus(viewItem.status as any)} withBadge={false} />
+                <AppointmentStatus status={normStatus(viewItem.status)} withBadge={false} />
               </Detail>
               {viewItem.reason && <Detail label="Reason">{viewItem.reason}</Detail>}
               
@@ -358,15 +375,15 @@ export default function DoctorAppointment() {
         <Modal.Footer>
           <Stack direction="horizontal" gap={2} className="ms-auto">
             {/* Only show actions if appointment is not completed */}
-            {viewItem && normStatus(viewItem.status as any) !== "COMPLETED" && (
+            {viewItem && normStatus(viewItem.status) !== "COMPLETED" && (
               <>
                 {/* CHECK_IN -> Start */}
-                {normStatus(viewItem.status as any) === "CHECK_IN" && (
+                {normStatus(viewItem.status) === "CHECK_IN" && (
                   <Button onClick={() => startAppointment(viewItem.id)}>Start</Button>
                 )}
 
                 {/* IN_PROGRESS -> Add/Edit Prescription -> Complete */}
-                {normStatus(viewItem.status as any) === "IN_PROGRESS" && (
+                {normStatus(viewItem.status) === "IN_PROGRESS" && (
                   <>
                     {addedPrescription ? (
                       <Button
@@ -396,7 +413,7 @@ export default function DoctorAppointment() {
             )}
             
             {/* If completed, show info message or nothing */}
-            {viewItem && normStatus(viewItem.status as any) === "COMPLETED" && (
+            {viewItem && normStatus(viewItem.status) === "COMPLETED" && (
               <div className="text-muted">Appointment completed. View only.</div>
             )}
           </Stack>
@@ -408,7 +425,7 @@ export default function DoctorAppointment() {
 }
 
 /* ============================== Small Presentational ============================== */
-function Detail({ label, children }: { label: string; children: any }) {
+function Detail({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="detail-item">
       <div className="detail-label">{label}</div>
