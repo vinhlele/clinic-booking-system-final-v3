@@ -42,10 +42,16 @@ public class AppointmentMapper {
         if (app.getSpecialty() != null)
             dto.setSpecialtyName(app.getSpecialty().getName());
 
-        // ✅ Set type: Mặc định OFFLINE (vì Appointment model không có field type)
-        // Frontend đang expect field này để hiển thị badge Online/Offline
-        // Có thể cải thiện sau bằng cách lưu type vào Appointment model khi tạo
-        dto.setType("OFFLINE");
+        // ✅ Map type từ enum sang String cho frontend
+        if (app.getType() != null) {
+            dto.setType(app.getType().name()); // Convert enum to String (ONLINE/OFFLINE)
+        } else {
+            dto.setType("OFFLINE"); // Default value
+        }
+
+        // ✅ Map meetingUrl và joinCode
+        dto.setMeetingUrl(app.getMeetingUrl());
+        dto.setJoinCode(app.getJoinCode());
 
         // ✅ Map bệnh nhân phụ
         if (app.getPatientInfos() != null && !app.getPatientInfos().isEmpty()) {

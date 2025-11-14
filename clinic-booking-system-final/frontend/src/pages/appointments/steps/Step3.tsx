@@ -8,6 +8,8 @@ import {
   fetchMyPatients,
   type PatientInfo,
 } from "../../../api/patient";
+import { useAuth } from "../../../hooks/useAuth";
+import { fetchMyProfile } from "../../../api/user";
 
 type ManualFormState = {
   fullName: string;
@@ -26,6 +28,8 @@ const initialManualForm: ManualFormState = {
   relationship: "",
   reason: "",
 };
+
+const STORAGE_KEY = "appointment_step3_manual_form";
 
 function normalizeGender(value?: string | null): "Male" | "Female" | "Other" {
   const normalized = (value ?? "").toLowerCase();
@@ -57,17 +61,47 @@ function mapToPatientSelection(p: PatientInfo): PatientSelection {
 
 export default function Step3Patients() {
   const { state, dispatch } = useAppt();
+  const { user, isAuthenticated } = useAuth();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [patients, setPatients] = useState<PatientInfo[]>([]);
   const [manualForm, setManualForm] = useState<ManualFormState>(initialManualForm);
   const [formError, setFormError] = useState<string | null>(null);
+  const [loadingUserInfo, setLoadingUserInfo] = useState(false);
+
+  // Get today's date in YYYY-MM-DD format for max date
+  const todayDate = useMemo(() => {
+    const today = new Date();
+    return today.toISOString().split('T')[0];
+  }, []);
 
   const shiftSlots = state.shiftAvailableSlots ?? state.shiftTotalSlots ?? 4;
   const maxSelectable = Math.max(1, Math.min(4, shiftSlots || 1));
   const selected = state.patientSelections;
   const selectedCount = selected.length;
   const remainingSlots = Math.max(0, maxSelectable - selectedCount);
+
+  // Load form data from localStorage on mount
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        setManualForm(parsed);
+      }
+    } catch (err) {
+      console.error('Error loading form from localStorage:', err);
+    }
+  }, []);
+
+  // Save form data to localStorage whenever it changes
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(manualForm));
+    } catch (err) {
+      console.error('Error saving form to localStorage:', err);
+    }
+  }, [manualForm]);
 
   useEffect(() => {
     let active = true;
@@ -132,6 +166,47 @@ export default function Step3Patients() {
     setManualForm((prev) => ({ ...prev, [field]: value }));
   };
 
+  const loadUserInfo = async () => {
+    if (!isAuthenticated) {
+      setFormError("Vui lòng đăng nhập để sử dụng tính năng này.");
+      return;
+    }
+
+    setLoadingUserInfo(true);
+    setFormError(null);
+    
+    try {
+      // Try to fetch from API first (more complete data)
+      try {
+        const profile = await fetchMyProfile();
+        setManualForm((prev) => ({
+          ...prev,
+          fullName: profile.fullName || prev.fullName || "",
+          phoneNumber: profile.phoneNumber || prev.phoneNumber || "",
+          gender: normalizeGender(profile.gender) || prev.gender || "",
+          // Don't update relationship and dob from user profile
+        }));
+      } catch (apiErr) {
+        // Fallback to user from auth context
+        console.warn('Failed to fetch profile from API, using auth context:', apiErr);
+        if (user) {
+          setManualForm((prev) => ({
+            ...prev,
+            fullName: user.fullName || prev.fullName || "",
+            phoneNumber: user.phoneNumber || prev.phoneNumber || "",
+            gender: normalizeGender(user.gender) || prev.gender || "",
+            // Don't update relationship and dob from user
+          }));
+        }
+      }
+    } catch (err) {
+      console.error('Error loading user info:', err);
+      setFormError("Không thể tải thông tin từ tài khoản. Vui lòng thử lại.");
+    } finally {
+      setLoadingUserInfo(false);
+    }
+  };
+
   const addManualPatient = () => {
     if (selectedCount >= maxSelectable) {
       setFormError(
@@ -168,7 +243,11 @@ export default function Step3Patients() {
     };
 
     setSelections([...selected, newSelection]);
-    setManualForm(initialManualForm);
+    // Keep form data in localStorage, only clear reason field for next entry
+    setManualForm((prev) => ({
+      ...prev,
+      reason: "", // Clear reason for next patient, keep other fields
+    }));
     setFormError(null);
   };
 
@@ -332,6 +411,28 @@ export default function Step3Patients() {
               Điền thông tin để thêm bệnh nhân khác cho cùng ca khám
             </small>
           </div>
+          {isAuthenticated && patients.length === 0 && (
+            <div className="mb-3">
+              <Button
+                variant="outline-info"
+                size="sm"
+                onClick={loadUserInfo}
+                disabled={loadingUserInfo}
+              >
+                {loadingUserInfo ? (
+                  <>
+                    <Spinner size="sm" className="me-2" />
+                    Đang tải...
+                  </>
+                ) : (
+                  "📋 Lấy thông tin từ tài khoản"
+                )}
+              </Button>
+              <small className="text-muted ms-2">
+                Điền tự động họ tên, số điện thoại, giới tính từ tài khoản của bạn
+              </small>
+            </div>
+          )}
           <Row className="g-3">
             <Col md={6}>
               <Form.Label>Họ và tên</Form.Label>
@@ -374,6 +475,7 @@ export default function Step3Patients() {
                 type="date"
                 value={manualForm.dob}
                 onChange={(e) => handleManualInputChange("dob", e.target.value)}
+                max={todayDate}
               />
             </Col>
             <Col md={4}>

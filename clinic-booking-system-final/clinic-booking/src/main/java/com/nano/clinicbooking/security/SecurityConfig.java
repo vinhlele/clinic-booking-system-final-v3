@@ -63,21 +63,26 @@ public class SecurityConfig {
 
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         //  Cho phép public các API đăng nhập / đăng ký
-                        .requestMatchers("auth/**").permitAll()
+                        .requestMatchers("/auth/**").permitAll()
 
                         //  Cho phép OAuth2 callback
                         .requestMatchers("/login/oauth2/code/**").permitAll()
-                        .requestMatchers("/api/v1/auth/oauth2/user-info").authenticated()
-                        .requestMatchers("/api/v1/auth/oauth2/logout").permitAll()
+                        .requestMatchers("/auth/oauth2/user-info").authenticated()
+                        .requestMatchers("/auth/oauth2/logout").permitAll()
 
                         //  Cho phép tạo admin lần đầu (không cần token)
-                        .requestMatchers("/api/v1/admin/register-admin").permitAll()
+                        .requestMatchers("/auth/register-admin").permitAll()
 
                         // Cho phép GET danh sách chuyên khoa (hiển thị công khai)
-                        .requestMatchers(HttpMethod.GET, "/api/v1/specialties/all").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/specialties/all").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/public/specialties/**").permitAll()
 
                         //  Cho phép chatbot  cần đăng nhập
-                        .requestMatchers(HttpMethod.POST, "/api/v1/chat/ask").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/chat/ask").authenticated()
+                        // Cho phép tạo payment URL (cần đăng nhập)
+                        .requestMatchers(HttpMethod.GET, "/payment/create").authenticated()
+                        // Cho phép VNPay callback (public)
+                        .requestMatchers(HttpMethod.GET, "/payment/vnpay-return").permitAll()
                         // Cho phép FE hiển thị ảnh công khai
                         .requestMatchers(HttpMethod.GET, "/images/**").permitAll()
                         //  Chỉ dang nhap được phép post
@@ -88,12 +93,21 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.DELETE, "/images/**").authenticated()
                         //  Các request khác yêu cầu JWT hợp lệ
                         //  Cho phép toàn bộ RSS dang nhao moi tao duoc
-                        .requestMatchers("/api/v1/rss-sources/**").authenticated()
-                        .requestMatchers("/api/v1/rss-sources/**").authenticated()
-                        .requestMatchers("/api/v1/rss-sources/import/**").authenticated()
-                        .requestMatchers("/api/v1/rss-sources/feed/**").authenticated()
+                        .requestMatchers("/rss-sources/**").authenticated()
+                        .requestMatchers("/rss-sources/import/**").authenticated()
+                        .requestMatchers("/rss-sources/feed/**").authenticated()
                         // FE đọc tin tức
-                        .requestMatchers(HttpMethod.GET, "/api/v1/rss-sources/news/**").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/rss-sources/news/**").authenticated()
+
+                        // Cho phép tất cả roles xem events và vouchers
+                        .requestMatchers(HttpMethod.GET, "/events/**").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/events/my").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/events/{eventId}/register").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/vouchers/all").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/vouchers/my").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/vouchers/{id}").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/vouchers/user/{userId}").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/vouchers/{id}/use").authenticated()
 
                         .anyRequest().authenticated()
                 )
@@ -120,7 +134,7 @@ public class SecurityConfig {
                                 })
                 )
                 .logout(logout -> logout
-                        .logoutUrl("/api/v1/auth/oauth2/logout")
+                        .logoutUrl("/auth/oauth2/logout")
                         .deleteCookies("JSESSIONID")
                         .invalidateHttpSession(true)
                         .clearAuthentication(true)

@@ -7,7 +7,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
-@RequestMapping("/api/v1/images")
+@RequestMapping("/images")
 public class ImageController {
 
     private final ImageService imageService;

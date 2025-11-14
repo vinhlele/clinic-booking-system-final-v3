@@ -57,9 +57,10 @@ export default function SpecialtyDetail() {
         try {
           const doctorsData = await fetchDoctorsBySpecialty(specialtyId);
           setDoctors(doctorsData);
-        } catch (doctorErr: any) {
+        } catch (doctorErr: unknown) {
           // If 401/403, user needs to login
-          const status = doctorErr?.response?.status || doctorErr?.status;
+          const axiosError = doctorErr as { response?: { status?: number }; status?: number };
+          const status = axiosError?.response?.status || axiosError?.status;
           if (status === 401 || status === 403) {
             setDoctors([]);
             // Don't set error message for auth errors, we'll show a friendly message
@@ -70,8 +71,9 @@ export default function SpecialtyDetail() {
             setDoctors([]);
           }
         }
-      } catch (err: any) {
-        setError(err?.message || 'Đã có lỗi xảy ra khi tải dữ liệu');
+      } catch (err: unknown) {
+        const error = err as { message?: string };
+        setError(error?.message || 'Đã có lỗi xảy ra khi tải dữ liệu');
       } finally {
         setLoading(false);
       }
@@ -305,7 +307,7 @@ export default function SpecialtyDetail() {
                 fullName: d.fullName,
                 degree: d.degree,
                 specialtyName: d.specialtyName || specialty.name,
-                avatarUrl: (d as any).avatarUrl || (d as any).imageUrl,
+                avatarUrl: d.avatarUrl || d.imageUrl || d.photoUrl || d.profileImage,
                 email: d.email,
                 phoneNumber: d.phoneNumber,
                 description: d.description,

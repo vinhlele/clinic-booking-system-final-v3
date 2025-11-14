@@ -9,6 +9,8 @@ export type UserProfile = {
   phoneNumber?: string;
   gender?: string;
   userType?: string;
+  dob?: string;
+  address?: string;
 };
 
 export type UpdateUserPayload = {

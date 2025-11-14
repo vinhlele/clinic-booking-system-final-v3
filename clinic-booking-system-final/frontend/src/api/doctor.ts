@@ -129,32 +129,32 @@ function normalizeDoctorArray(list: unknown[]): Doctor[] {
 }
 
 /** ================== API CALLS ================== */
-/** GET /api/v1/doctors/all */
+/** GET /admin/doctors */
 export async function fetchDoctorsAll(): Promise<Doctor[]> {
   const res = await http.get("/admin/doctors");
   return normalizeDoctorArray(pickArray(res.data));
 }
 
-/** GET /api/v1/doctors/by-specialty/{specialtyId} */
+/** GET /doctors/by-specialty/{specialtyId} */
 export async function fetchDoctorsBySpecialty(specialtyId: number): Promise<Doctor[]> {
   const res = await http.get(`/doctors/by-specialty/${specialtyId}`);
   return normalizeDoctorArray(pickArray(res.data));
 }
 
-/** GET /api/v1/doctors/{id} */
+/** GET /doctors/{id} */
 export async function fetchDoctorById(id: number): Promise<Doctor> {
   const res = await http.get(`/doctors/${id}`);
   return normalizeDoctor(pickObject(res.data));
 }
 
-/** GET /api/v1/doctors/search?keyword=... */
+/** GET /doctors/search?keyword=... */
 export async function searchDoctors(keyword: string): Promise<Doctor[]> {
   const res = await http.get(`/doctors/search?keyword=${encodeURIComponent(keyword)}`);
   return normalizeDoctorArray(pickArray(res.data));
 }
 
 /**
- * POST /api/v1/admin/create-user
+ * POST /admin/create-user
  * - BE tạo user bác sĩ; nếu BE dùng endpoint khác, đổi URL dưới.
  * - Nếu BE tự set role/authority cho bác sĩ thì bỏ `role`.
  */
@@ -166,7 +166,7 @@ export async function createDoctor(payload: CreateDoctorPayload): Promise<Doctor
   return pickObject<Doctor>(res.data);
 }
 
-/** PUT /api/v1/doctors/update/{id} */
+/** PUT /admin/update-doctor/{id} */
 export async function updateDoctor(id: number, payload: UpdateDoctorPayload): Promise<Doctor> {
   const res = await http.put(`/admin/update-doctor/${id}`, payload);
   return normalizeDoctor(pickObject(res.data));
