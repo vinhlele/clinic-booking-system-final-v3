@@ -13,7 +13,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/v1/patients-info")
+@RequestMapping("/patients-info")
 @RequiredArgsConstructor
 public class PatientInformationController {
 

@@ -10,6 +10,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
+import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
@@ -17,11 +18,15 @@ import java.time.LocalDate;
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/v1/appointments")
+@RequestMapping("/appointments")
 @RequiredArgsConstructor
 public class  AppointmentController {
 
     private final IAppointmentService appointmentService;
+    private final SimpMessagingTemplate messagingTemplate;
+
+
+
     @PreAuthorize("hasAnyAuthority('Patient','Admin')")
     @PostMapping("/create")
     public ResponseEntity<ApiResponse> create(HttpServletRequest req,

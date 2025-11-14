@@ -9,8 +9,11 @@ public enum AppointmentStatus {
     CANCELLED,            // hủy bởi lễ tân/bệnh nhân
     NO_SHOW,              // không đến
     RESCHEDULED,          // dời lịch
-    EXPIRED               // hết ca chưa khám
-}
+    EXPIRED  ,             // hết ca chưa khám
+
+    PENDING_PAYMENT,// 🆕 thêm
+
+    }
 //Thời điểm	Hành động	Trạng thái
 //Bệnh nhân đặt lịch	→ PENDING_CONFIRMATION
 //Lễ tân duyệt	→ CONFIRMED
