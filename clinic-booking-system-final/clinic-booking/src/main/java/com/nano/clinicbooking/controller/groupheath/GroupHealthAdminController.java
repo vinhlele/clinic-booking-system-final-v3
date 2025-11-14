@@ -43,6 +43,17 @@ public class GroupHealthAdminController {
         return ResponseEntity.ok(approvalService.approve(id, body));
     }
 
+    @PostMapping("/{id}/parts/{partIndex}/approve")
+    public ResponseEntity<GroupApprovalSummaryResponse> approveForPart(
+            @PathVariable Long id,
+            @PathVariable Integer partIndex,
+            @RequestBody GroupApproveRequest body) {
+
+        body.setPartIndex(partIndex); // ép chắc chắn đúng part
+        return ResponseEntity.ok(approvalService.approve(id, body));
+    }
+
+
     @PostMapping("/{id}/split")
     public ResponseEntity<CapacitySplitResponse> splitExcel(
             @PathVariable Long id,

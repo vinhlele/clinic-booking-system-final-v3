@@ -269,6 +269,7 @@
                         <include>com/nano/clinicbooking/service/appointment/*</include>
                         <include>com/nano/clinicbooking/service/doctorShiftCancelService/*</include>
                         <include>com/nano/clinicbooking/service/doctorAnalytics/*</include>
+                        <include>com/nano/clinicbooking/service/grouphealth/*</include>
                     </includes>
                     <excludes>
                         <exclude>**/controller/**</exclude>
