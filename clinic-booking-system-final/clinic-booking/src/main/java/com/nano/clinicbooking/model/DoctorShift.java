@@ -49,7 +49,7 @@ public class DoctorShift {
     @OneToMany(mappedBy = "shift", cascade = CascadeType.ALL)
     private List<ShiftSlot> slots = new ArrayList<>();
 
-    //rạng thái của cái shift đó
+    //trạng thái của cái shift đó
     @Enumerated(EnumType.STRING)
     private ShiftStatus status = ShiftStatus.ACTIVE;
 

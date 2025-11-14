@@ -29,9 +29,12 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 
 import java.io.File;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.*;
 import java.util.stream.Collectors;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 
 @Service
 @RequiredArgsConstructor
@@ -62,6 +65,9 @@ public class GroupHealthApprovalServiceImpl implements GroupHealthApprovalServic
             throw new IllegalArgumentException("assignments must not be empty");
         }
 
+        // 🆕 Lấy partIndex từ request; nếu FE chưa gửi thì default = 1 (nhóm 20 người đầu)
+        Integer partIndex = Optional.ofNullable(requestBody.getPartIndex()).orElse(1);
+
         List<GroupHealthAssignment> toSave = new ArrayList<>();
 
         for (GroupAssignmentItem it : items) {
@@ -85,15 +91,16 @@ public class GroupHealthApprovalServiceImpl implements GroupHealthApprovalServic
                 throw new IllegalArgumentException("Shift date must equal request preferredDate");
             }
 
-            // 👉 Group health không chia capacity, ta set mặc định = 1 cho đỡ null
+            // 👉 Group health không chia capacity chi tiết, ta set mặc định = 1 cho đỡ null
             GroupHealthAssignment a = GroupHealthAssignment.builder()
                     .request(req)
                     .specialty(doctor.getSpecialty())
                     .doctor(doctor)
                     .shift(shift)
+                    .partIndex(partIndex)        // 🆕 tất cả bác sĩ trong approve này dùng chung partIndex
                     .capacityAllocated(1)
                     .note(requestBody.getNote())
-                    .resultStatus(ResultStatus.NONE)  // nếu muốn default
+                    .resultStatus(ResultStatus.NONE)  // default
                     .build();
             toSave.add(a);
         }
@@ -121,10 +128,9 @@ public class GroupHealthApprovalServiceImpl implements GroupHealthApprovalServic
                 .collect(Collectors.toSet());
 
         for (DoctorShift shift : usedShifts) {
-            shift.setStatus(ShiftStatus.GROUP_BLOCKED);
+            shift.setStatus(ShiftStatus.CANCELLED);
         }
         doctorShiftRepository.saveAll(usedShifts);
-
 
         // Build response
         List<GroupAssignmentView> views = toSave.stream()
@@ -139,6 +145,7 @@ public class GroupHealthApprovalServiceImpl implements GroupHealthApprovalServic
                         .shiftType(a.getShift().getShift().name())
                         .capacityAllocated(a.getCapacityAllocated()) // = 1
                         .note(a.getNote())
+                        .partIndex(a.getPartIndex())                 // 🆕 trả ra FE luôn
                         .build())
                 .collect(Collectors.toList());
 
@@ -152,8 +159,7 @@ public class GroupHealthApprovalServiceImpl implements GroupHealthApprovalServic
                 .build();
     }
 
-
-    // 🆕 TỪ CHỐI YÊU CẦU
+    // 🆕 TỪ CHỐI YÊU CẦU (giữ nguyên)
     @Override
     @Transactional
     public GroupApprovalSummaryResponse reject(Long requestId, String reason) {
@@ -205,23 +211,18 @@ public class GroupHealthApprovalServiceImpl implements GroupHealthApprovalServic
         }
         assignmentRepository.saveAll(uploaded);
 
-        // ✅ Có thể zip toàn bộ file result nếu bạn muốn (tùy)
-        Path resultDir = Path.of(req.getExcelFilePath()).getParent().resolve("results");
-        Path zipPath = resultDir.resolve("group-" + req.getId() + "-final-results.zip");
-
-        File zipFile = zipPath.toFile();
-        FileUtils.deleteQuietly(zipFile);
-        FileUtils.write(zipFile, ""); // TODO: sau này thay bằng nén thật sự
+        // ✅ Tạo file ZIP chứa tất cả result_file_path
+        File zipFile = createResultsZip(req, uploaded);
 
         // ✅ Đánh dấu request hoàn thành
         req.setStatus(GroupHealthRequest.RequestStatus.COMPLETED);
         groupHealthRequestRepository.save(req);
 
-        // ✅ Gửi mail cho khách: TẠM THỜI COMMENT – để bạn của bạn code
-        notificationService.notifyUserResultsSent(req, zipPath.toString());
-        notificationService.notifyMentorResultsApproved(req);
+        // ✅ Gửi mail cho khách (qua NotificationService)
+        notificationService.notifyUserResultsSent(req, zipFile.getAbsolutePath());
+        // Nếu không cần thông báo mentor thì có thể bỏ dòng dưới
+        // notificationService.notifyMentorResultsApproved(req);
 
-        // Ở đây mình không cần trả assignments chi tiết nữa, có thể trả list rỗng
         return GroupApprovalSummaryResponse.builder()
                 .requestId(req.getId())
                 .status(req.getStatus().name())
@@ -232,8 +233,38 @@ public class GroupHealthApprovalServiceImpl implements GroupHealthApprovalServic
                 .build();
     }
 
+    private File createResultsZip(GroupHealthRequest req,
+                                  List<GroupHealthAssignment> uploaded) throws Exception {
 
-    // ===================== LISTING (đã fix enum + createdAt) =====================
+        Path baseDir = Path.of(req.getExcelFilePath()).getParent();
+        if (baseDir == null) {
+            baseDir = Path.of("uploads", "group-health", String.valueOf(req.getId()));
+        }
+        Files.createDirectories(baseDir);
+
+        Path zipPath = baseDir.resolve("group-" + req.getId() + "-final-results.zip");
+        FileUtils.deleteQuietly(zipPath.toFile());
+
+        try (ZipOutputStream zos = new ZipOutputStream(Files.newOutputStream(zipPath))) {
+            for (GroupHealthAssignment a : uploaded) {
+                String resultPath = a.getResultFilePath();
+                if (resultPath == null || resultPath.isBlank()) continue;
+
+                Path filePath = Path.of(resultPath);
+                if (!Files.exists(filePath)) continue;
+
+                ZipEntry entry = new ZipEntry(filePath.getFileName().toString());
+                zos.putNextEntry(entry);
+                Files.copy(filePath, zos);
+                zos.closeEntry();
+            }
+        }
+
+        return zipPath.toFile();
+    }
+
+
+    // ===================== LISTING (giữ nguyên) =====================
     @Override
     public List<GroupHealthSummaryResponse> getAllRequests(String status, int page, int size) {
         Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));

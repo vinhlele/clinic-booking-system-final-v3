@@ -12,7 +12,7 @@ public class UserGrowthController {
     @Autowired
     private UserGrowthService service;
 
-    @GetMapping("/api/admin/analytics/users/growth")
+    @GetMapping("/admin/analytics/users/growth")
     public UserGrowthStatsDto getUserGrowth() {
         return service.getUserGrowthStats();
     }

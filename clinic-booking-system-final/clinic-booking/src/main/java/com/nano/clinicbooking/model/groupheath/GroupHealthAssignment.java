@@ -41,8 +41,20 @@ public class GroupHealthAssignment {
     @JoinColumn(name = "shift_id")
     private DoctorShift shift;
 
-    // Đối với group health: không còn dùng để phân bổ số lượng,
-    // chỉ để không bị null trong DB -> set mặc định = 1 khi approve
+    /**
+     * partIndex: nhóm dữ liệu sau khi split excel.
+     * Ví dụ:
+     *  - partIndex = 1  -> 20 người đầu
+     *  - partIndex = 2  -> 20 người tiếp theo
+     *
+     * Tất cả bác sĩ được phân vào cùng một ca (shift) muốn dùng chung group
+     * thì chỉ cần gán cùng một partIndex cho các assignment đó.
+     */
+    @Column(name = "part_index")
+    private Integer partIndex;
+
+    // Đối với group health: không còn dùng để phân bổ số lượng chi tiết,
+    // chỉ để không bị null trong DB -> có thể set mặc định = 1 hoặc = số người / bác sĩ nếu sau này dùng.
     private Integer capacityAllocated;
 
     private String note;

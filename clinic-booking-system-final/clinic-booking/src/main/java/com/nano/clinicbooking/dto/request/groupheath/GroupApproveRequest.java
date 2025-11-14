@@ -5,6 +5,8 @@ import java.util.List;
 
 @Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
 public class GroupApproveRequest {
+    private Integer partIndex;
+
     private List<GroupAssignmentItem> assignments;
     private String note;
 }

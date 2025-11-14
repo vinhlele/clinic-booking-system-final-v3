@@ -123,6 +123,34 @@ public class ExcelParser {
         return out;
     }
 
+    public static void writeMembersExcel(OutputStream out, List<GroupHealthMemberInfo> members) throws IOException {
+        Workbook workbook = new XSSFWorkbook();
+        Sheet sheet = workbook.createSheet("Members");
+
+        // header
+        Row header = sheet.createRow(0);
+        header.createCell(0).setCellValue("Name");
+        header.createCell(1).setCellValue("Email");
+        header.createCell(2).setCellValue("Phone");
+
+        int rowIdx = 1;
+        for (GroupHealthMemberInfo m : members) {
+            Row row = sheet.createRow(rowIdx++);
+            row.createCell(0).setCellValue(m.getName());
+            row.createCell(1).setCellValue(m.getEmail());
+            row.createCell(2).setCellValue(m.getPhone());
+        }
+
+        for (int i = 0; i < 3; i++) {
+            sheet.autoSizeColumn(i);
+        }
+
+        workbook.write(out);
+        workbook.close();
+    }
+
+
+
     // tách CSV cơ bản, hỗ trợ dấu phẩy trong dấu "
     private static String[] splitCsvLine(String line) {
         if (line == null) return new String[0];

@@ -19,4 +19,7 @@ public class GroupAssignmentView {
     private String shiftType;
     private Integer capacityAllocated; // luôn = 1 cho group health
     private String note;
+
+    // 🆕 nhóm/part mà assignment này thuộc về
+    private Integer partIndex;
 }

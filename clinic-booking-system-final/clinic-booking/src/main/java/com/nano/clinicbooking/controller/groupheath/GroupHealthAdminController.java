@@ -17,7 +17,7 @@ import java.util.Map;
 
 
 @RestController
-@RequestMapping("/api/admin/group-health")
+@RequestMapping("/admin/group-health")
 @RequiredArgsConstructor
 public class GroupHealthAdminController {
 
@@ -42,6 +42,17 @@ public class GroupHealthAdminController {
             @RequestBody GroupApproveRequest body) {
         return ResponseEntity.ok(approvalService.approve(id, body));
     }
+
+    @PostMapping("/{id}/parts/{partIndex}/approve")
+    public ResponseEntity<GroupApprovalSummaryResponse> approveForPart(
+            @PathVariable Long id,
+            @PathVariable Integer partIndex,
+            @RequestBody GroupApproveRequest body) {
+
+        body.setPartIndex(partIndex); // ép chắc chắn đúng part
+        return ResponseEntity.ok(approvalService.approve(id, body));
+    }
+
 
     @PostMapping("/{id}/split")
     public ResponseEntity<CapacitySplitResponse> splitExcel(
