@@ -64,6 +64,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         //  Cho phép public các API đăng nhập / đăng ký
                         .requestMatchers("/auth/**").permitAll()
+                        .requestMatchers("/group-health/upload").authenticated()
 
                         //  Cho phép OAuth2 callback
                         .requestMatchers("/login/oauth2/code/**").permitAll()

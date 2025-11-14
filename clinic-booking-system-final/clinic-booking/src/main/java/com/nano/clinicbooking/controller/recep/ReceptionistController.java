@@ -1,4 +1,4 @@
-package com.nano.clinicbooking.controller;
+package com.nano.clinicbooking.controller.recep;
 
 import com.nano.clinicbooking.dto.response.UserDto;
 import com.nano.clinicbooking.model.Receptionist;

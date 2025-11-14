@@ -20,6 +20,7 @@ import java.util.List;
 public class GroupHealthController {
 
     private final GroupHealthRequestService groupHealthService;
+    private final GroupHealthAnalysisService analysisService;
 
     /**
      * Upload group health check request (Phase 1)
@@ -49,8 +50,6 @@ public class GroupHealthController {
         GroupHealthRequestResponse response = groupHealthService.uploadGroupHealthRequest(request);
         return ResponseEntity.ok(response);
     }
-
-    private final GroupHealthAnalysisService analysisService;
 
     @GetMapping("/{id}/analyze")
     public GroupHealthAnalysisResponse analyzeRequest(@PathVariable Long id) throws Exception {
