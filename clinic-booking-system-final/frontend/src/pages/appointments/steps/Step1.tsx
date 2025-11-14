@@ -176,7 +176,7 @@ export default function Step1Select() {
         )}
       </div>
 
-      <div className="appt-bottom">
+      <div className="appt-bottom justify-content-end">
         <button
           className="btn-next"
           disabled={!canNext}

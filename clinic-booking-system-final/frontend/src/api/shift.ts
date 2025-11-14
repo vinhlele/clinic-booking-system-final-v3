@@ -85,13 +85,13 @@ export async function fetchShiftsInWeek(startISO: string, endISO: string): Promi
   return pickArray<AdminShift>(res.data);
 }
 
-/** GET /api/v1/shifts/by-doctor/{doctorId}?date=YYYY-MM-DD */
+/** GET /shifts/by-doctor/{doctorId}?date=YYYY-MM-DD */
 export async function fetchShiftsByDoctorAndDate(doctorId: number | string, dateISO: string): Promise<DoctorShift[]> {
   const res = await http.get(`/shifts/by-doctor/${doctorId}?date=${encodeURIComponent(dateISO)}`);
   return pickArray<DoctorShift>(res.data);
 }
 
-/** GET /api/v1/shifts/by-date?date=YYYY-MM-DD - Lấy tất cả shifts trong ngày (Receptionist/Admin) */
+/** GET /shifts/by-date?date=YYYY-MM-DD - Lấy tất cả shifts trong ngày (Receptionist/Admin) */
 export async function fetchAllShiftsByDate(dateISO: string): Promise<DoctorShift[]> {
   const res = await http.get(`/shifts/by-date?date=${encodeURIComponent(dateISO)}`);
   return pickArray<DoctorShift>(res.data);

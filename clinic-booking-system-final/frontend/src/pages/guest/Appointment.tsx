@@ -110,16 +110,22 @@ export default function Appointment() {
       setLoadingShifts(true);
       try {
         const arr = await fetchShiftsByDoctorAndDate(doctorId, date);
-        const normalized: Shift[] = (arr || []).map((raw: any) => ({
-          id: Number(raw.id),
-          date: raw.date || "",
-          shift: raw.shift || raw.shiftType || "",
-          startTime: raw.startTime,
-          endTime: raw.endTime,
-          slots: Array.isArray(raw.slots) ? raw.slots.map((s: any) => ({
-            id: Number(s.id), startTime: s.startTime, endTime: s.endTime, status: s.status || s.slotStatus || "AVAILABLE"
-          })) : [],
-        }));
+        const normalized: Shift[] = (arr || []).map((raw) => {
+          const shift = raw as { id?: number; date?: string; shift?: string; shiftType?: string; startTime?: string; endTime?: string; slots?: Array<{ id?: number; startTime?: string; endTime?: string; status?: string; slotStatus?: string }> };
+          return {
+            id: Number(shift.id ?? 0),
+            date: shift.date || "",
+            shift: shift.shift || shift.shiftType || "",
+            startTime: shift.startTime,
+            endTime: shift.endTime,
+            slots: Array.isArray(shift.slots) ? shift.slots.map((s) => ({
+              id: Number(s.id ?? 0), 
+              startTime: s.startTime || "", 
+              endTime: s.endTime || "", 
+              status: s.status || s.slotStatus || "AVAILABLE"
+            })) : [],
+          };
+        });
         setShifts(normalized);
       } catch {
         setShifts([]);
@@ -158,10 +164,11 @@ export default function Appointment() {
       return;
     }
     const token = localStorage.getItem("access_token");
-    const user = JSON.parse(localStorage.getItem("user") || "{}");
+    const userStr = localStorage.getItem("user");
+    const user = userStr ? (JSON.parse(userStr) as { userType?: string }) : null;
     const role = user?.userType;
     if (!token || (role !== "Patient" && role !== "Admin")) {
-      navigate("/login", { replace: false, state: { from: "/appointment" } as any });
+      navigate("/login", { replace: false, state: { from: "/appointment" } });
       return;
     }
     setSubmitting(true);
@@ -172,11 +179,11 @@ export default function Appointment() {
           { fullName, gender, phoneNumber, address, dob }
         ],
         shiftId: selectedShift!.id,
-      } as any;
+      };
       const params = `?specialtyId=${encodeURIComponent(specialtyId)}&doctorId=${encodeURIComponent(doctorId)}`;
       await http.post(`/appointments/create${params}`, body);
       setStep(1);
-    } catch (e: any) {
+    } catch (e: unknown) {
     } finally {
       setSubmitting(false);
     }
@@ -188,13 +195,14 @@ export default function Appointment() {
       const arr = Array.isArray(res.data?.data) ? res.data.data : Array.isArray(res.data) ? res.data : [];
       const me = arr?.[0];
       if (me) {
-        setFullName(me.fullName || "");
-        const g = String(me.gender || "").toUpperCase();
-        const mapped = g === "MALE" ? "Male" : g === "FEMALE" ? "Female" : g === "OTHER" ? "Other" : "";
-        setGender(mapped as any);
-        setPhoneNumber(me.phoneNumber || "");
-        setAddress(me.address || "");
-        setDob(me.dob || "");
+        const patient = me as { fullName?: string; gender?: string; phoneNumber?: string; address?: string; dob?: string };
+        setFullName(patient.fullName || "");
+        const g = String(patient.gender || "").toUpperCase();
+        const mapped: Gender | "" = g === "MALE" ? "Male" : g === "FEMALE" ? "Female" : g === "OTHER" ? "Other" : "";
+        setGender(mapped || "Male");
+        setPhoneNumber(patient.phoneNumber || "");
+        setAddress(patient.address || "");
+        setDob(patient.dob || "");
       }
     } catch {}
   }

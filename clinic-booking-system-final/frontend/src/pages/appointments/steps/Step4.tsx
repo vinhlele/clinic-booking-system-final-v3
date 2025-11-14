@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { Alert, Card, Col, Row, Spinner } from "react-bootstrap";
 import { useAppt } from "../../../contexts/AppointmentContext";
 import { bookAppointment, type Appointment } from "../../../api/appointment";
+import { http } from "../../../api/http";
 
 type PaymentMethod = "VNPAY" | "MOMO" | "CREDIT";
 
@@ -102,7 +103,7 @@ export default function Step4Review() {
     setPaymentStatus("PROCESSING");
 
     const appointmentType =
-      state.appointmentType === "ONLINE" ? "ONLINE" : "OFFLINE";
+      state.appointmentType === "ONLINE" ? "ONLINE" : "OFFLINE"; // Backend expects "OFFLINE" but context uses "ONSITE"
 
     const appointmentReason =
       state.patientSelections
@@ -123,9 +124,7 @@ export default function Step4Review() {
     );
 
     try {
-      // Mô phỏng độ trễ xử lý thanh toán
-      await new Promise((resolve) => setTimeout(resolve, 900));
-
+      // 1. Tạo appointment
       const res = await bookAppointment(
         {
           appointment: {
@@ -145,18 +144,51 @@ export default function Step4Review() {
         throw new Error(res.error || "Đặt lịch thất bại");
       }
 
-      const syntheticCode =
-        res.data.appointmentNo || `CF${Date.now().toString().slice(-8)}`;
+      const appointmentNo = res.data.appointmentNo;
+      if (!appointmentNo) {
+        throw new Error("Không nhận được mã lịch hẹn từ server");
+      }
 
-      setTransactionCode(syntheticCode);
-      setConfirmedAppointment({ ...res.data, status: "CONFIRMED" });
-      setMessage("Thanh toán thành công! Lịch hẹn đã được xác nhận (Confirmed).");
-      setPaymentStatus("SUCCESS");
+      // 2. Nếu là OFFLINE (ONSITE): không cần thanh toán, xác nhận luôn
+      if (appointmentType === "OFFLINE" || state.appointmentType === "ONSITE") {
+        setTransactionCode(appointmentNo);
+        setConfirmedAppointment({ ...res.data, status: "CONFIRMED" });
+        setMessage("Đặt lịch thành công! Lịch hẹn đã được xác nhận.");
+        setPaymentStatus("SUCCESS");
+        setSubmitting(false);
+        return;
+      }
+
+      // 3. Nếu là ONLINE: tạo payment URL và redirect đến VNPay
+      if (appointmentType === "ONLINE") {
+        try {
+          const paymentRes = await http.get(`/payment/create`, {
+            params: { appointmentNo },
+          });
+
+          const paymentUrl = paymentRes.data?.paymentUrl;
+          if (!paymentUrl) {
+            throw new Error("Không nhận được URL thanh toán từ server");
+          }
+
+          // Redirect đến VNPay
+          window.location.href = paymentUrl;
+          // Note: Sau khi thanh toán, VNPay sẽ redirect về /payment-result
+          // và backend sẽ xử lý callback để cập nhật trạng thái appointment
+        } catch (paymentErr: unknown) {
+          const paymentMessage =
+            paymentErr instanceof Error
+              ? paymentErr.message
+              : "Không thể tạo link thanh toán. Vui lòng thử lại.";
+          setError(paymentMessage);
+          setPaymentStatus("FAILED");
+        }
+      }
     } catch (err: unknown) {
       const message =
         err instanceof Error
           ? err.message
-          : "Không thể hoàn tất thanh toán. Vui lòng thử lại.";
+          : "Không thể hoàn tất đặt lịch. Vui lòng thử lại.";
       setError(message);
       setPaymentStatus("FAILED");
     } finally {
@@ -201,7 +233,9 @@ export default function Step4Review() {
                   <div className="fw-semibold">
                     {state.appointmentType === "ONLINE"
                       ? "Khám trực tuyến"
-                      : "Khám trực tiếp"}
+                      : state.appointmentType === "ONSITE"
+                      ? "Khám trực tiếp"
+                      : "Chưa chọn"}
                   </div>
                 </Col>
                 <Col sm={6}>
@@ -256,81 +290,90 @@ export default function Step4Review() {
           )}
         </Card>
 
-        <Card className="p-3 mb-3">
-          <h5 className="mb-3">Thanh toán</h5>
-          <div className="payment-method-grid mb-4">
-            {PAYMENT_OPTIONS.map((option) => (
-              <label
-                key={option.value}
-                htmlFor={`payment-${option.value}`}
-                className={[
-                  "payment-method-card",
-                  paymentMethod === option.value ? "active" : "",
-                  paymentStatus === "SUCCESS" ? "completed" : "",
-                ]
-                  .filter(Boolean)
-                  .join(" ")}
-              >
-                <input
-                  id={`payment-${option.value}`}
-                  className="payment-method-card__input"
-                  type="radio"
-                  name="paymentMethod"
-                  value={option.value}
-                  checked={paymentMethod === option.value}
-                  onChange={() => {
-                    if (paymentStatus !== "SUCCESS") {
-                      setPaymentMethod(option.value);
-                    }
-                  }}
-                  disabled={paymentStatus === "SUCCESS"}
-                />
-                <span
-                  aria-hidden="true"
+        {/* Chỉ hiển thị phần thanh toán nếu là khám trực tuyến (ONLINE) */}
+        {state.appointmentType === "ONLINE" ? (
+          <Card className="p-3 mb-3">
+            <h5 className="mb-3">Thanh toán</h5>
+            <div className="payment-method-grid mb-4">
+              {PAYMENT_OPTIONS.map((option) => (
+                <label
+                  key={option.value}
+                  htmlFor={`payment-${option.value}`}
                   className={[
-                    "payment-method-card__check",
-                    paymentMethod === option.value ? "checked" : "",
+                    "payment-method-card",
+                    paymentMethod === option.value ? "active" : "",
+                    paymentStatus === "SUCCESS" ? "completed" : "",
                   ]
                     .filter(Boolean)
                     .join(" ")}
-                />
-                <div className="payment-method-card__body">
-                  <div className="payment-method-card__label">{option.label}</div>
-                  <div className="payment-method-card__desc">{option.description}</div>
-                </div>
-              </label>
-            ))}
-          </div>
-
-          <div className="payment-summary mb-3">
-            <div className="payment-summary__row">
-              <span>Phí khám cơ bản</span>
-              <span>{formatCurrency(baseFeePerPatient)} x {billedPatients}</span>
+                >
+                  <input
+                    id={`payment-${option.value}`}
+                    className="payment-method-card__input"
+                    type="radio"
+                    name="paymentMethod"
+                    value={option.value}
+                    checked={paymentMethod === option.value}
+                    onChange={() => {
+                      if (paymentStatus !== "SUCCESS") {
+                        setPaymentMethod(option.value);
+                      }
+                    }}
+                    disabled={paymentStatus === "SUCCESS"}
+                  />
+                  <span
+                    aria-hidden="true"
+                    className={[
+                      "payment-method-card__check",
+                      paymentMethod === option.value ? "checked" : "",
+                    ]
+                      .filter(Boolean)
+                      .join(" ")}
+                  />
+                  <div className="payment-method-card__body">
+                    <div className="payment-method-card__label">{option.label}</div>
+                    <div className="payment-method-card__desc">{option.description}</div>
+                  </div>
+                </label>
+              ))}
             </div>
-            {state.appointmentType === "ONLINE" && (
+
+            <div className="payment-summary mb-3">
+              <div className="payment-summary__row">
+                <span>Phí khám cơ bản</span>
+                <span>{formatCurrency(baseFeePerPatient)} x {billedPatients}</span>
+              </div>
               <div className="payment-summary__row">
                 <span>Phụ phí khám trực tuyến</span>
                 <span>{formatCurrency(onlineSurchargePerPatient)} x {billedPatients}</span>
               </div>
+              <div className="payment-summary__row">
+                <span>Số bệnh nhân</span>
+                <span>{patientCount}</span>
+              </div>
+              <div className="payment-summary__total">
+                <span>Tổng thanh toán</span>
+                <span>{totalLabel}</span>
+              </div>
+            </div>
+
+            {transactionCode && (
+              <Alert variant="info" className="mb-3">
+                Mã giao dịch: <strong>{transactionCode}</strong> · Phương thức:{" "}
+                <strong>{PAYMENT_OPTIONS.find((opt) => opt.value === paymentMethod)?.label}</strong>
+              </Alert>
             )}
-            <div className="payment-summary__row">
-              <span>Số bệnh nhân</span>
-              <span>{patientCount}</span>
-            </div>
-            <div className="payment-summary__total">
-              <span>Tổng thanh toán</span>
-              <span>{totalLabel}</span>
-            </div>
-          </div>
-
-          {transactionCode && (
-            <Alert variant="info" className="mb-3">
-              Mã giao dịch: <strong>{transactionCode}</strong> · Phương thức:{" "}
-              <strong>{PAYMENT_OPTIONS.find((opt) => opt.value === paymentMethod)?.label}</strong>
+          </Card>
+        ) : (
+          /* Hiển thị thông báo cho khám trực tiếp (ONSITE/OFFLINE) */
+          <Card className="p-3 mb-3">
+            <h5 className="mb-3">Thông tin thanh toán</h5>
+            <Alert variant="info" className="mb-0">
+              <strong>Khám trực tiếp:</strong> Bạn sẽ thanh toán trực tiếp tại phòng khám khi đến khám.
+              Không cần thanh toán trước.
             </Alert>
-          )}
-
-        </Card>
+          </Card>
+        )}
 
         {message && (
           <Alert variant="success" className="mb-3">
@@ -365,12 +408,13 @@ export default function Step4Review() {
         >
           {submitting || paymentStatus === "PROCESSING" ? (
             <span className="d-inline-flex align-items-center gap-2">
-              <Spinner animation="border" size="sm" /> Đang thanh toán...
+              <Spinner animation="border" size="sm" /> 
+              {state.appointmentType === "ONLINE" ? "Đang xử lý thanh toán..." : "Đang đặt lịch..."}
             </span>
           ) : paymentStatus === "SUCCESS" ? (
-            "Đã thanh toán"
+            state.appointmentType === "ONLINE" ? "Đã thanh toán" : "Đã đặt lịch"
           ) : (
-            "Thanh toán & Đặt lịch"
+            state.appointmentType === "ONLINE" ? "Thanh toán & Đặt lịch" : "Xác nhận đặt lịch"
           )}
         </button>
       </div>

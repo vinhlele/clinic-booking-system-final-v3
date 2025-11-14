@@ -195,7 +195,7 @@ export default function RecepAppointment() {
       
       // Nếu vẫn không có, thử lấy từ raw response data
       if (!doctorId && detailRes.data) {
-        const rawData = detailRes.data as any;
+        const rawData = detailRes.data as { shift?: { doctor?: { id?: number }; doctorId?: number }; doctor?: { id?: number } };
         // Thử các cách khác để lấy doctorId
         if (rawData.shift?.doctor?.id) {
           doctorId = rawData.shift.doctor.id;

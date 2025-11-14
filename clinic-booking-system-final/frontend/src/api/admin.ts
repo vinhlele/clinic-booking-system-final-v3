@@ -11,28 +11,45 @@ export type AdminUser = {
   experience?: string;
 };
 
-function pickArray<T = any>(data: any): T[] {
+type UnknownRecord = Record<string, unknown>;
+
+function isRecord(value: unknown): value is UnknownRecord {
+  return typeof value === "object" && value !== null;
+}
+
+function pickArray<T = unknown>(data: unknown): T[] {
   if (Array.isArray(data)) return data as T[];
-  if (Array.isArray(data?.items)) return data.items as T[];
-  if (Array.isArray(data?.data)) return data.data as T[];
+  if (isRecord(data)) {
+    if (Array.isArray(data.items)) return data.items as T[];
+    if (Array.isArray(data.data)) return data.data as T[];
+  }
   return [];
 }
 
-function normalizeUser(raw: any): AdminUser {
-  if (!raw || typeof raw !== 'object') return raw as AdminUser;
+function pickString(value: unknown): string | undefined {
+  return typeof value === "string" ? value : undefined;
+}
+
+function normalizeUser(raw: unknown): AdminUser {
+  if (!isRecord(raw)) {
+    return {
+      id: 0,
+      fullName: '',
+    };
+  }
   return {
-    id: Number(raw.id),
-    fullName: raw.fullName ?? raw.name ?? '',
-    email: raw.email,
-    phoneNumber: raw.phoneNumber,
-    gender: raw.gender,
-    degree: raw.degree,
-    description: raw.description,
-    experience: raw.experience,
+    id: Number(raw.id ?? 0),
+    fullName: pickString(raw.fullName) ?? pickString(raw.name) ?? '',
+    email: pickString(raw.email),
+    phoneNumber: pickString(raw.phoneNumber),
+    gender: pickString(raw.gender),
+    degree: pickString(raw.degree),
+    description: pickString(raw.description),
+    experience: pickString(raw.experience),
   };
 }
 
-function normalizeUserArray(list: any[]): AdminUser[] {
+function normalizeUserArray(list: unknown[]): AdminUser[] {
   return (list || []).map(normalizeUser);
 }
 

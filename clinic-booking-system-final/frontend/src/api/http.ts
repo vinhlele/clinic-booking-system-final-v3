@@ -1,6 +1,6 @@
 import axios from 'axios';
 
-const base = import.meta.env.VITE_API_URL || 'http://localhost:8080/api/v1';
+export const base = import.meta.env.VITE_API_URL;
 
 // Debug: Log base URL để kiểm tra
 console.log('API Base URL:', base);
@@ -11,18 +11,24 @@ export const http = axios.create({
   headers: { 'Content-Type': 'application/json' },
 });
 
+interface AxiosErrorWithResponse extends Error {
+  response?: unknown;
+  status?: number;
+}
+
 http.interceptors.response.use(
   (res) => res,
-  (err) => {
+  (err: unknown) => {
+    const axiosError = err as { response?: { data?: { message?: string; error?: string }; status?: number }; message?: string };
     const message =
-      err?.response?.data?.message ||
-      err?.response?.data?.error ||
-      err?.message ||
+      axiosError?.response?.data?.message ||
+      axiosError?.response?.data?.error ||
+      axiosError?.message ||
       'Đã có lỗi xảy ra';
     // Create error object with status code for better error handling
-    const error: any = new Error(message);
-    error.response = err?.response;
-    error.status = err?.response?.status;
+    const error: AxiosErrorWithResponse = new Error(message);
+    error.response = axiosError?.response;
+    error.status = axiosError?.response?.status;
     return Promise.reject(error);
   }
 );
