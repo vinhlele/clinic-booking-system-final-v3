@@ -62,17 +62,11 @@ public class GroupHealthApprovalServiceImpl implements GroupHealthApprovalServic
             throw new IllegalArgumentException("assignments must not be empty");
         }
 
-        // --- 1) Load & validate từng item, đồng thời gom capacity theo shift ---
-        Map<Long, Integer> capacityByShift = new HashMap<>(); // shiftId -> tổng capacity yêu cầu
         List<GroupHealthAssignment> toSave = new ArrayList<>();
 
         for (GroupAssignmentItem it : items) {
             if (it.getDoctorId() == null || it.getShiftId() == null) {
                 throw new IllegalArgumentException("doctorId/shiftId must not be null");
-            }
-            int capacity = Optional.ofNullable(it.getCapacityAllocated()).orElse(0);
-            if (capacity <= 0) {
-                throw new IllegalArgumentException("capacityAllocated must be >= 1");
             }
 
             Doctor doctor = doctorRepository.findById(it.getDoctorId())
@@ -91,46 +85,26 @@ public class GroupHealthApprovalServiceImpl implements GroupHealthApprovalServic
                 throw new IllegalArgumentException("Shift date must equal request preferredDate");
             }
 
-            // cộng dồn capacity theo shiftId để chút nữa so với slot trống
-            capacityByShift.merge(shift.getId(), capacity, Integer::sum);
-
-            // chuẩn bị entity để lưu
+            // 👉 Group health không chia capacity, ta set mặc định = 1 cho đỡ null
             GroupHealthAssignment a = GroupHealthAssignment.builder()
                     .request(req)
                     .specialty(doctor.getSpecialty())
                     .doctor(doctor)
                     .shift(shift)
-                    .capacityAllocated(capacity)
+                    .capacityAllocated(1)
                     .note(requestBody.getNote())
+                    .resultStatus(ResultStatus.NONE)  // nếu muốn default
                     .build();
             toSave.add(a);
         }
 
-        // --- 2) Validate tổng capacity từng shift không vượt slot trống ---
-        for (Map.Entry<Long, Integer> e : capacityByShift.entrySet()) {
-            Long shiftId = e.getKey();
-            int requested = e.getValue();
-
-            DoctorShift shift = doctorShiftRepository.findById(shiftId)
-                    .orElseThrow(() -> new IllegalArgumentException("Shift not found: " + shiftId));
-
-            long booked = appointmentRepository.countByShiftId(shiftId);
-            int available = Math.max(0, shift.getMaxPatients() - (int) booked);
-
-            if (requested > available) {
-                throw new IllegalArgumentException(
-                        "Requested capacity (" + requested + ") exceeds available slots (" + available + ") of shift " + shiftId
-                );
-            }
-        }
-
-        // --- 3) Lưu assignments & cập nhật trạng thái ---
+        // Lưu assignments & cập nhật trạng thái request
         assignmentRepository.saveAll(toSave);
 
         req.setStatus(GroupHealthRequest.RequestStatus.APPROVED);
         groupHealthRequestRepository.save(req);
 
-        // --- 4) Notify (best-effort) ---
+        // Notify (best-effort)
         try {
             notificationService.notifyUserRequestApproved(req);
             toSave.stream()
@@ -141,8 +115,20 @@ public class GroupHealthApprovalServiceImpl implements GroupHealthApprovalServic
             log.warn("Notify failed: {}", ex.getMessage());
         }
 
-        // --- 5) Build response ---
-        List<GroupAssignmentView> views = toSave.stream().map(a -> GroupAssignmentView.builder()
+        // Sau khi save assignments
+        Set<DoctorShift> usedShifts = toSave.stream()
+                .map(GroupHealthAssignment::getShift)
+                .collect(Collectors.toSet());
+
+        for (DoctorShift shift : usedShifts) {
+            shift.setStatus(ShiftStatus.GROUP_BLOCKED);
+        }
+        doctorShiftRepository.saveAll(usedShifts);
+
+
+        // Build response
+        List<GroupAssignmentView> views = toSave.stream()
+                .map(a -> GroupAssignmentView.builder()
                         .assignmentId(a.getId())
                         .specialtyId(a.getSpecialty().getId())
                         .specialtyName(a.getSpecialty().getName())
@@ -151,7 +137,7 @@ public class GroupHealthApprovalServiceImpl implements GroupHealthApprovalServic
                         .shiftId(a.getShift().getId())
                         .shiftDate(a.getShift().getDate())
                         .shiftType(a.getShift().getShift().name())
-                        .capacityAllocated(a.getCapacityAllocated())
+                        .capacityAllocated(a.getCapacityAllocated()) // = 1
                         .note(a.getNote())
                         .build())
                 .collect(Collectors.toList());
@@ -165,6 +151,7 @@ public class GroupHealthApprovalServiceImpl implements GroupHealthApprovalServic
                 .assignments(views)
                 .build();
     }
+
 
     // 🆕 TỪ CHỐI YÊU CẦU
     @Override
@@ -233,44 +220,6 @@ public class GroupHealthApprovalServiceImpl implements GroupHealthApprovalServic
         // ✅ Gửi mail cho khách: TẠM THỜI COMMENT – để bạn của bạn code
         notificationService.notifyUserResultsSent(req, zipPath.toString());
         notificationService.notifyMentorResultsApproved(req);
-
-//
-//// ✅ Cập nhật trạng thái request
-//        req.setStatus(GroupHealthRequest.RequestStatus.COMPLETED);
-//        groupHealthRequestRepository.save(req);
-//
-//        // ✅ Gửi mail sau khi commit transaction
-//        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-//            @Override
-//            public void afterCommit() {
-//                try {
-//                    User customer = req.getCreatedBy();
-//                    if (customer == null || customer.getEmail() == null) {
-//                        log.warn("Không thể gửi email vì request {} không có người tạo hoặc email.", req.getId());
-//                        return;
-//                    }
-//
-//                    String subject = "[ClinicBooking] Kết quả khám nhóm đã được duyệt";
-//                    String content = """
-//                    <p>Xin chào %s,</p>
-//                    <p>Kết quả khám nhóm <b>%s</b> của bạn đã được duyệt thành công.</p>
-//                    <p>Bạn có thể tải file kết quả tại: %s</p>
-//                    <p>Trân trọng,<br/>ClinicBooking Team</p>
-//                    """.formatted(
-//                            customer.getFullName(),
-//                            req.getGroupName(),
-//                            zipPath.toString()
-//                    );
-//
-//                    emailService.sendToUser(customer, subject, content, true);
-//                    log.info("✅ Đã gửi email xác nhận hoàn thành cho {}", customer.getEmail());
-//
-//                } catch (Exception e) {
-//                    log.error("❌ Gửi email kết quả duyệt nhóm thất bại: {}", e.getMessage(), e);
-//                }
-//            }
-//        });
-
 
         // Ở đây mình không cần trả assignments chi tiết nữa, có thể trả list rỗng
         return GroupApprovalSummaryResponse.builder()

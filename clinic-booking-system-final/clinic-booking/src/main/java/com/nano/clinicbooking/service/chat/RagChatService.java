@@ -134,7 +134,7 @@ public class RagChatService {
         // 1) Lấy data JSON từ DB
         String eventsJson = dataProvider.getEventsJson();
         String doctorsJson = dataProvider.getDoctorsJson();
-        String shiftsJson = dataProvider.getShiftsJson(LocalDate.now());
+        String shiftsJson = dataProvider.getShiftsJsonForWeek(LocalDate.now());
 
         // 2) RAG context (nếu có)
         String ragContext = "";
@@ -170,17 +170,18 @@ public class RagChatService {
     /* PROMPT BUILDER  */
 
     // tách ra method riêng, KHÔNG để lẫn trong ask()
-    private String buildUnifiedPrompt(String ragContext, String eventsJson, String doctorsJson, String shiftsJson, String userQuestion) { // NEW
+    private String buildUnifiedPrompt(String ragContext, String eventsJson,String doctorsJson, String shiftsJson, String userQuestion) { // NEW
         return """
                 Bạn là trợ lý ảo của phòng khám Nano Clinic (Đà Nẵng).
                 
                 DỮ LIỆU SỰ KIỆN (JSON, enable=true):
                 %s
                 
-                DỮ LIỆU BÁC SĨ (JSON):
-                %s
+                 DỮ LIỆU BÁC SĨ (JSON):
+                              %s
                 
-                DỮ LIỆU LỊCH KHÁM HÔM NAY (JSON):
+                
+                DỮ LIỆU LỊCH KHÁM 7 NGÀY (JSON):
                 %s
                 
                 CÁCH DÙNG:
@@ -197,10 +198,10 @@ public class RagChatService {
                   → Dựa vào JSON lịch, gợi ý khung giờ khả dụng và tên bác sĩ/chuyên khoa.
                 - Nếu không liên quan các dữ liệu trên, có thể dùng KB dưới; nếu vẫn không đủ, trả lời chung nhưng KHÔNG bịa.
                 NGUYÊN TẮC:
-                - Trả lời tiếng Việt tự nhiên, ngắn gọn, không bịa.
+                - Trả lời tiếng Việt tự nhiên, ngắn gọn, không bịa, nếu hỏi tiếng anh thì trả lời tiêng anh
                 - KHÔNG in JSON ra màn hình; chỉ dùng JSON để suy luận.
                 - Nếu không có dữ liệu phù hợp: nói rõ "Hiện chưa có ..." thay vì bịa.
-                
+                - trả lời ngày, thứ, tháng đúng theo giờ việt nam .
                 (Kiến thức tham khảo từ KB, có thể trống):
                 %s
                 

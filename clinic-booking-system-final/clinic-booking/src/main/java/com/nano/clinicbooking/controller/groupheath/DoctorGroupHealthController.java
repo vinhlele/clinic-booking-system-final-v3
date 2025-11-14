@@ -68,6 +68,28 @@ public class DoctorGroupHealthController {
                 .body(resource);
     }
 
+    @GetMapping("/requests/{requestId}/original")
+    public ResponseEntity<Resource> downloadOriginal(@PathVariable Long requestId) throws Exception {
+        GroupHealthRequest req = groupHealthRequestRepository.findById(requestId)
+                .orElseThrow(() -> new IllegalArgumentException("Request not found"));
+
+        Path filePath = Paths.get(req.getExcelFilePath());
+        if (!Files.exists(filePath)) {
+            throw new IllegalArgumentException("Original file not found: " + filePath);
+        }
+
+        ByteArrayResource resource = new ByteArrayResource(Files.readAllBytes(filePath));
+        String filename = filePath.getFileName().toString();
+
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + filename + "\"")
+                .body(resource);
+    }
+
+
+
     @PostMapping("/requests/{requestId}/parts/{partIndex}/upload")
     public ResponseEntity<String> uploadResult(
             @PathVariable Long requestId,
@@ -81,5 +103,20 @@ public class DoctorGroupHealthController {
 
         return ResponseEntity.ok("Uploaded result to: " + savedPath);
     }
+
+    @PostMapping("/requests/{requestId}/upload-result")
+    public ResponseEntity<String> uploadWholeResult(
+            @PathVariable Long requestId,
+            @RequestParam Long doctorId,
+            @RequestParam("file") MultipartFile file
+    ) throws Exception {
+
+
+        String savedPath = doctorGroupHealthService
+                .uploadWholeGroupResult(requestId, doctorId, file);
+
+        return ResponseEntity.ok("Uploaded whole-group result to: " + savedPath);
+    }
+
 
 }

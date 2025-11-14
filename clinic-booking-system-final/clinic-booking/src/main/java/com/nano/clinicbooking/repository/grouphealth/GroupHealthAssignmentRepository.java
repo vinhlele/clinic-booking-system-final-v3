@@ -19,4 +19,5 @@ public interface GroupHealthAssignmentRepository extends JpaRepository<GroupHeal
     @EntityGraph(attributePaths = {"request", "specialty", "shift", "doctor"})
     List<GroupHealthAssignment> findByDoctorIdAndShiftDate(Long doctorId, LocalDate date);
 
+    List<GroupHealthAssignment> findByRequestIdAndDoctorId(Long requestId, Long doctorId);
 }

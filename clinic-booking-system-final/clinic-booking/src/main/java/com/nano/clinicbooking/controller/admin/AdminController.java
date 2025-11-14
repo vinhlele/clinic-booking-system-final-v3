@@ -145,7 +145,7 @@ public class AdminController {
     // =========================
 
     // API để xem tất cả user, kể cả đã khoá (Admin)
-    @PreAuthorize("hasAuthority('Admin')")
+    @PreAuthorize("hasAnyAuthority('Admin', 'Receptionist')")
     @GetMapping("/all-including-disabled")
     public ResponseEntity<ApiResponse> getAllUsersIncludingDisabled() {
         List<UserDto> users = userService.getAllUsersIncludingDisabled();
@@ -153,14 +153,14 @@ public class AdminController {
     }
 
     // API để kích hoạt lại user (Admin)
-    @PreAuthorize("hasAuthority('Admin')")
+    @PreAuthorize("hasAnyAuthority('Admin', 'Receptionist')")
     @PostMapping("/activate/{id}")
     public ResponseEntity<ApiResponse> activateUser(@PathVariable Long id) {
         userService.activateUserById(id);
         return ResponseEntity.ok(new ApiResponse("User activated successfully", null));
     }
 
-    @PreAuthorize("hasAuthority('Admin')")
+    @PreAuthorize("hasAnyAuthority('Admin', 'Receptionist')")
     @GetMapping("/disabled")
     public ResponseEntity<List<UserDto>> getDisabledUsers() {
         return ResponseEntity.ok(userService.getAllDisabledUsers());

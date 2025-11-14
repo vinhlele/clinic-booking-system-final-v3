@@ -7,5 +7,4 @@ public class GroupAssignmentItem {
     private Long specialtyId;
     private Long doctorId;
     private Long shiftId;
-    private Integer capacityAllocated;
 }

@@ -1,12 +1,14 @@
 package com.nano.clinicbooking.service.grouphealth;
 
-import com.nano.clinicbooking.dto.response.*;
+import com.nano.clinicbooking.dto.response.groupheath.DoctorSuggestionDto;
 import com.nano.clinicbooking.dto.response.groupheath.GroupHealthAnalysisResponse;
 import com.nano.clinicbooking.dto.response.groupheath.GroupHealthMemberInfo;
 import com.nano.clinicbooking.enums.ShiftStatus;
-import com.nano.clinicbooking.model.*;
+import com.nano.clinicbooking.model.Doctor;
+import com.nano.clinicbooking.model.DoctorShift;
+import com.nano.clinicbooking.model.Specialty;
 import com.nano.clinicbooking.model.groupheath.GroupHealthRequest;
-import com.nano.clinicbooking.repository.*;
+import com.nano.clinicbooking.repository.SpecialtyRepository;
 import com.nano.clinicbooking.repository.appointment.AppointmentRepository;
 import com.nano.clinicbooking.repository.doctor.DoctorRepository;
 import com.nano.clinicbooking.repository.doctor.DoctorShiftRepository;
@@ -15,10 +17,12 @@ import com.nano.clinicbooking.utils.ExcelParser;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+
 import java.io.IOException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.*;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -42,10 +46,14 @@ public class GroupHealthAnalysisServiceImpl implements GroupHealthAnalysisServic
 
         // ✅ 2. Xác định chuyên khoa
         List<String> departmentNames = Arrays.stream(request.getDepartments().split(","))
-                .map(String::trim).filter(s -> !s.isEmpty()).toList();
-        List<Specialty> specialties = specialtyRepository.findByNameIn(departmentNames);
-        List<Long> specialtyIds = specialties.stream().map(Specialty::getId).toList();
+                .map(String::trim)
+                .filter(s -> !s.isEmpty())
+                .collect(Collectors.toList());
 
+        List<Specialty> specialties = specialtyRepository.findByNameIn(departmentNames);
+        List<Long> specialtyIds = specialties.stream()
+                .map(Specialty::getId)
+                .collect(Collectors.toList());
 
         // ✅ 3. Gợi ý bác sĩ
         List<DoctorSuggestionDto> suggestions = new ArrayList<>();
@@ -65,61 +73,43 @@ public class GroupHealthAnalysisServiceImpl implements GroupHealthAnalysisServic
 
                 for (DoctorShift shift : shifts) {
                     long booked = appointmentRepository.countByShiftId(shift.getId());
-                    int available = shift.getMaxPatients() - (int) booked;
+                    int max = shift.getMaxPatients() != null ? shift.getMaxPatients() : 0;
+                    int available = max > 0 ? Math.max(0, max - (int) booked) : 0;
 
                     log.info("➡️ Shift {} [{}] - status={}, maxPatients={}, booked={}, available={}",
                             shift.getId(), shift.getShift(), shift.getStatus(),
-                            shift.getMaxPatients(), booked, available);
+                            max, booked, available);
 
                     if (shift.getStatus() != ShiftStatus.ACTIVE) continue;
-                    if (available > 0) {
-                        suggestions.add(DoctorSuggestionDto.builder()
-                                .doctorId(doctor.getId())
-                                .doctorName(doctor.getFullName())
-                                .specialtyName(doctor.getSpecialty().getName())
-                                .shiftId(shift.getId())
-                                .shiftDate(shift.getDate())
-                                .shiftType(shift.getShift().name())
-                                .maxPatients(shift.getMaxPatients())
-                                .slotsAvailable(available)
-                                .build());
-                        log.info("✅ Gợi ý bác sĩ {} - ca {} ({}) còn {} slot trống.",
-                                doctor.getFullName(), shift.getId(), shift.getShift(), available);
+                    if (available <= 0) continue;
+
+                    double usage = 0.0;
+                    if (max > 0) {
+                        usage = (double) booked / max; // 0.0 = rảnh, 1.0 = full
                     }
+
+                    suggestions.add(DoctorSuggestionDto.builder()
+                            .doctorId(doctor.getId())
+                            .doctorName(doctor.getFullName())
+                            .specialtyName(doctor.getSpecialty().getName())
+                            .shiftId(shift.getId())
+                            .shiftDate(shift.getDate())
+                            .shiftType(shift.getShift().name())
+                            .maxPatients(max)
+                            .slotsAvailable(available)
+                            .usage(usage)
+                            .build());
+
+                    log.info("✅ Gợi ý bác sĩ {} - ca {} ({}) còn {} slot trống, usage={}.",
+                            doctor.getFullName(), shift.getId(), shift.getShift(), available, usage);
                 }
             }
         }
 
-        log.info("📊 Tổng số gợi ý bác sĩ được tạo: {}", suggestions.size());
+        // ✨ Sort theo mức độ rảnh (usage tăng dần)
+        suggestions.sort(Comparator.comparing(DoctorSuggestionDto::getUsage));
 
-
-
-        // ✅ 3. Gợi ý bác sĩ
-//        List<DoctorSuggestionDto> suggestions = new ArrayList<>();
-//
-//        for (Long sid : specialtyIds) {
-//            List<Doctor> doctors = doctorRepository.findBySpecialtyId(sid);
-//            for (Doctor doctor : doctors) {
-//                List<DoctorShift> shifts = doctorShiftRepository.findByDoctorIdAndDate(doctor.getId(), request.getPreferredDate());
-//                for (DoctorShift shift : shifts) {
-//                    if (shift.getStatus() != ShiftStatus.ACTIVE) continue;
-//                    long booked = appointmentRepository.countByShiftId(shift.getId());
-//                    int available = shift.getMaxPatients() - (int) booked;
-//                    if (available > 0) {
-//                        suggestions.add(DoctorSuggestionDto.builder()
-//                                .doctorId(doctor.getId())
-//                                .doctorName(doctor.getFullName())
-//                                .specialtyName(doctor.getSpecialty().getName())
-//                                .shiftId(shift.getId())
-//                                .shiftDate(shift.getDate())
-//                                .shiftType(shift.getShift().name())
-//                                .maxPatients(shift.getMaxPatients())
-//                                .slotsAvailable(available)
-//                                .build());
-//                    }
-//                }
-//            }
-//        }
+        log.info("📊 Tổng số gợi ý bác sĩ được tạo (sau khi sort): {}", suggestions.size());
 
         return GroupHealthAnalysisResponse.builder()
                 .requestId(request.getId())

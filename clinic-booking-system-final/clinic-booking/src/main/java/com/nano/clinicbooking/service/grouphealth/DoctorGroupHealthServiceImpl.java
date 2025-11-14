@@ -1,6 +1,7 @@
 package com.nano.clinicbooking.service.grouphealth;
 
 import com.nano.clinicbooking.dto.response.groupheath.DoctorGroupAssignmentView;
+import com.nano.clinicbooking.enums.ResultStatus;
 import com.nano.clinicbooking.model.groupheath.GroupHealthAssignment;
 import com.nano.clinicbooking.model.groupheath.GroupHealthRequest;
 import com.nano.clinicbooking.repository.grouphealth.GroupHealthRequestRepository;
@@ -10,7 +11,9 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.beans.factory.annotation.Value;
 
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -48,6 +51,64 @@ public class DoctorGroupHealthServiceImpl implements DoctorGroupHealthService {
                         .capacityAllocated(a.getCapacityAllocated())
                         .build())
                 .collect(Collectors.toList());
+    }
+
+    @Value("${app.upload.result-dir}")
+    private String resultDir;
+
+    @Override
+    @Transactional
+    public String uploadWholeGroupResult(Long requestId,
+                                         Long doctorId,
+                                         MultipartFile file) throws IOException {
+
+        if (file.isEmpty()) {
+            throw new IllegalArgumentException("File is empty");
+        }
+
+        // Đảm bảo request tồn tại (cũng để sau này cần thêm info)
+        GroupHealthRequest req = groupHealthRequestRepository.findById(requestId)
+                .orElseThrow(() -> new IllegalArgumentException("Request not found"));
+
+        // 🔹 Thư mục gốc lấy từ cấu hình app.upload.result-dir
+        Path uploadDirPath = Paths.get(resultDir).toAbsolutePath().normalize();
+        Files.createDirectories(uploadDirPath); // tạo nếu chưa có
+
+        // 🔹 Tên file chuẩn hóa
+        String fileName = String.format(
+                "request-%d-doctor-%d-result.xlsx",
+                requestId, doctorId
+        );
+
+        Path targetPath = uploadDirPath.resolve(fileName);
+
+        // Ghi file
+        file.transferTo(targetPath.toFile());
+
+        // 🔹 Tìm các assignment của doctor này cho request này
+        // (nếu bạn chưa có method này thì tạo trong repository:
+        // List<GroupHealthAssignment> findByRequestIdAndDoctorId(Long requestId, Long doctorId);)
+        List<GroupHealthAssignment> doctorAssignments =
+                assignmentRepository.findByRequestIdAndDoctorId(requestId, doctorId);
+
+        if (doctorAssignments.isEmpty()) {
+            // Không bắt buộc phải quăng lỗi, tuỳ bạn
+            // nhưng nên log để biết có vấn đề mapping
+            log.warn("No assignments found for request {} and doctor {}", requestId, doctorId);
+        } else {
+            for (GroupHealthAssignment a : doctorAssignments) {
+                a.setResultStatus(ResultStatus.UPLOADED);
+                // Nếu entity có field lưu path file thì set luôn, ví dụ:
+                // a.setResultFilePath(targetPath.toString());
+            }
+            assignmentRepository.saveAll(doctorAssignments);
+        }
+
+        log.info("✅ Saved WHOLE result file for doctor {} request {} at {}",
+                doctorId, requestId, targetPath);
+
+        // cho controller dùng nếu cần
+        return targetPath.toString();
     }
 
     @Override
