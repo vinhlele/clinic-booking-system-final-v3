@@ -8,7 +8,6 @@ import com.nano.clinicbooking.model.PatientInformation;
 import com.nano.clinicbooking.model.Prescription;
 import org.springframework.stereotype.Component;
 
-import java.util.List;
 import java.util.stream.Collectors;
 
 @Component
@@ -26,16 +25,27 @@ public class AppointmentMapper {
         if (app.getCreatedAt() != null)
             dto.setCreatedAt(app.getCreatedAt().toLocalDate());
         dto.setStatus(app.getStatus());
-        dto.setType(app.getType());
-        dto.setMeetingUrl(app.getMeetingUrl());
-        dto.setJoinCode(app.getJoinCode());
 
         if (app.getPatient() != null)
             dto.setPatientName(app.getPatient().getFullName());
-        if (app.getDoctor() != null)
+
+        // ✅ Lấy doctorId từ doctor hoặc từ shift.doctor (fallback)
+        if (app.getDoctor() != null) {
             dto.setDoctorName(app.getDoctor().getFullName());
+            dto.setDoctorId(app.getDoctor().getId());
+        } else if (app.getShift() != null && app.getShift().getDoctor() != null) {
+            // Fallback: lấy từ shift nếu doctor null (trường hợp hiếm)
+            dto.setDoctorName(app.getShift().getDoctor().getFullName());
+            dto.setDoctorId(app.getShift().getDoctor().getId());
+        }
+
         if (app.getSpecialty() != null)
             dto.setSpecialtyName(app.getSpecialty().getName());
+
+        // ✅ Set type: Mặc định OFFLINE (vì Appointment model không có field type)
+        // Frontend đang expect field này để hiển thị badge Online/Offline
+        // Có thể cải thiện sau bằng cách lưu type vào Appointment model khi tạo
+        dto.setType("OFFLINE");
 
         // ✅ Map bệnh nhân phụ
         if (app.getPatientInfos() != null && !app.getPatientInfos().isEmpty()) {

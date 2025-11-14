@@ -1,24 +1,42 @@
 import { useEffect, useMemo, useState } from "react";
 import { Button, Card, Col, Dropdown, DropdownButton, Form, Modal, Row, Spinner, Toast, ToastContainer } from "react-bootstrap";
-import { useLocation, useNavigate} from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import axios from "axios";
-import { fetchDoctorsAll, fetchDoctorsBySpecialty, fetchDoctorById, createDoctor, updateDoctor, type Doctor} from "../../api/doctor";
+import {
+  fetchDoctorsAll,
+  fetchDoctorsBySpecialty,
+  fetchDoctorById,
+  createDoctor,
+  updateDoctor,
+  type Doctor,
+  type CreateDoctorPayload,
+  type UpdateDoctorPayload,
+} from "../../api/doctor";
 
-import { fetchSpecialties,  type Specialty } from "../../api/specialty";
+import { fetchSpecialties, type Specialty } from "../../api/specialty";
 
-/** HREF yêu cầu */
 const LIST_ALL_PATH = "/admin/doctors";
 const BY_SPEC_BASE = "/admin/doctors/by-specialty";
 const CREATE_PATH = "/admin/create-user";             // href tạo mới
 const DETAIL_RE = /^\/admin\/doctors\/(\d+)$/;         // /admin/doctors/:id
 const UPDATE_RE = /^\/admin\/update-doctor\/(\d+)$/;   // /admin/update-doctor/:id
 
+
 type SortKey = "all" | "by-specialty";
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null;
 
 function getErrMsg(err: unknown): string {
   if (axios.isAxiosError(err)) {
-    const msg = (err.response?.data as any)?.message;
-    return msg ?? err.message ?? "Request failed";
+    const data = err.response?.data;
+    const message =
+      typeof data === "string"
+        ? data
+        : isRecord(data) && typeof data.message === "string"
+        ? (data.message as string)
+        : undefined;
+    return message ?? err.message ?? "Request failed";
   }
   if (err instanceof Error) return err.message;
   try { return JSON.stringify(err); } catch { return "Unknown error"; }
@@ -107,7 +125,6 @@ export default function AdminDoctor() {
     }
   };
 
-  // Removed search handler
 
   useEffect(() => {
     // /doctors/all
@@ -162,7 +179,6 @@ export default function AdminDoctor() {
   };
 
   const openCreate = () => {
-    setShowCreate(true);
     navigate(CREATE_PATH, { replace: false });
   };
   const closeCreate = () => {
@@ -199,11 +215,11 @@ export default function AdminDoctor() {
       setUpdateForm({
         fullName: doc.fullName || "",
         phoneNumber: doc.phoneNumber || "",
-        gender: (doc.gender as "Male" | "Female" | "Other") || "Other",
-        specialtyId: doc.specialtyId ?? doc.specialty?.id ?? 0,
-        degree: (doc as any).degree || "",
-        description: (doc as any).description || "",
-        experience: (doc as any).experience || "",
+        gender: doc.gender ?? "Other",
+        specialtyId: doc.specialtyId || 0,
+        degree: doc.degree || "",
+        description: doc.description || "",
+        experience: doc.experience || "",
       });
       setShowUpdate(true);
     } catch (err) {
@@ -219,7 +235,9 @@ export default function AdminDoctor() {
   };
 
   /* ===================== CREATE ===================== */
-  const onCreateChange = (e: React.ChangeEvent<any>) => {
+  const onCreateChange = (
+    e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>
+  ) => {
     const { name, value } = e.target;
     setCreateForm((p) => ({ ...p, [name]: name === "specialtyId" ? Number(value) : value }));
   };
@@ -236,7 +254,7 @@ const submitCreate = async (e: React.FormEvent) => {
     return;
   }
 
-  const payload = {
+  const payload: CreateDoctorPayload = {
     fullName: f.fullName.trim(),
     email: f.email,
     phoneNumber: f.phoneNumber,
@@ -265,7 +283,9 @@ const submitCreate = async (e: React.FormEvent) => {
 };
 
   /* ===================== UPDATE ===================== */
-  const onUpdateChange = (e: React.ChangeEvent<any>) => {
+  const onUpdateChange = (
+    e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>
+  ) => {
     const { name, value } = e.target;
     setUpdateForm((p) => ({ ...p, [name]: name === "specialtyId" ? Number(value) : value }));
   };
@@ -277,8 +297,9 @@ const submitCreate = async (e: React.FormEvent) => {
     setError("");
     try {
       const currentSpecId = updateDoctorEntity.specialtyId || 0;
-      const specChanged = !!updateForm.specialtyId && updateForm.specialtyId !== currentSpecId;
-      const payload: any = {
+      const specChanged =
+        typeof updateForm.specialtyId === "number" && updateForm.specialtyId !== currentSpecId;
+      const payload: UpdateDoctorPayload = {
         fullName: updateForm.fullName,
         phoneNumber: updateForm.phoneNumber,
         gender: updateForm.gender,
@@ -340,7 +361,10 @@ const submitCreate = async (e: React.FormEvent) => {
           <Button
             onClick={(e: React.MouseEvent) => {
               e.preventDefault();
-              navigate("/admin/create-user", { state: { from: location.pathname, defaultUserType: "Doctor" } });
+              openCreate();
+              navigate("/admin/create-user", {
+                state: { from: location.pathname, defaultUserType: "Doctor" },
+              });
             }}
           >
             + Create Doctor

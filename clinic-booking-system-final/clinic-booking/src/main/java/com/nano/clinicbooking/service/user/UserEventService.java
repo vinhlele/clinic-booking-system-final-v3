@@ -12,6 +12,8 @@ import com.nano.clinicbooking.dto.response.UserEventResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import java.time.LocalDateTime;
+import java.util.List;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -20,7 +22,6 @@ public class UserEventService {
     private final UserRepository userRepository;
     private final EventRepository eventRepository;
     private final UserEventRepository userEventRepository;
-    private final EntityConverter converter;
 
     public UserEventResponse registerUserForEvent(Long userId, Long eventId) {
         // 🔒 Kiểm tra xem user đã đăng ký chưa
@@ -45,11 +46,31 @@ public class UserEventService {
         userEventRepository.save(userEvent);
 
         // 🧭 Trả về response
+        return mapToResponse(userEvent);
+    }
+
+    public List<UserEventResponse> getUserEvents(Long userId) {
+        return userEventRepository.findByUserId(userId)
+                .stream()
+                .map(this::mapToResponse)
+                .collect(Collectors.toList());
+    }
+
+    private UserEventResponse mapToResponse(UserEvent userEvent) {
+        Event event = userEvent.getEvent();
+        User user = userEvent.getUser();
         return UserEventResponse.builder()
                 .id(userEvent.getId())
-                .userId(user.getId())
-                .eventId(event.getId())
-                .eventName(event.getTitle())
+                .userId(user != null ? user.getId() : null)
+                .userFullName(user != null ? user.getFullName() : null)
+                .userEmail(user != null ? user.getEmail() : null)
+                .userPhone(user != null ? user.getPhoneNumber() : null)
+                .eventId(event != null ? event.getId() : null)
+                .eventName(event != null ? event.getTitle() : null)
+                .eventDescription(event != null ? event.getDescription() : null)
+                .eventLocation(event != null ? event.getLocation() : null)
+                .eventStart(event != null ? event.getStartDate() : null)
+                .eventEnd(event != null ? event.getEndDate() : null)
                 .registeredAt(userEvent.getRegisteredAt())
                 .status(userEvent.getStatus().name())
                 .build();

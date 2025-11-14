@@ -18,7 +18,7 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
 
     int countByShiftIdAndStatusIn(Long shiftId, Collection<AppointmentStatus> statuses);
 
-    @EntityGraph(attributePaths = {"patient","doctor","specialty","shift"})
+    @EntityGraph(attributePaths = {"patient","doctor","specialty","shift","shift.doctor"})
     Optional<Appointment> findWithAllById(Long id);
 
     @EntityGraph(attributePaths = {"patient","doctor","specialty","shift"})

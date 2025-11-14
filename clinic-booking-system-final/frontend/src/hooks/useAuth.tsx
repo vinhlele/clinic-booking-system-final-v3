@@ -9,6 +9,7 @@ type User = {
   email?: string;
   phoneNumber?: string;
   userType?: string;
+  gender?: string;
 };
 
 type AuthContextType = {

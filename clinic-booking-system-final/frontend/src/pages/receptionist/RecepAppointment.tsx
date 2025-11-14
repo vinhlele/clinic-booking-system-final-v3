@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import type { ReactNode } from "react";
 import {
   Button,
   Col,
@@ -26,7 +27,12 @@ import {
 import AppointmentStatus from "../../components/appointment/AppointmentStatus";
 import type { UiStatus } from "../../components/appointment/AppointmentStatus";
 import { STATUS_OPTIONS, statusLabel, statusTone } from "../../components/appointment/AppointmentStatus";
-import { fetchAllShiftsByDate, fetchShiftsByDoctorAndDate, type DoctorShift } from "../../api/shift";
+import {
+  fetchAllShiftsByDate,
+  fetchShiftsByDoctorAndDate,
+  type DoctorShift,
+  type DoctorShiftSlot,
+} from "../../api/shift";
 import Paging from "../../components/common/Paging";
 import "../../styles/appointmentlist.css";
 
@@ -129,23 +135,24 @@ export default function RecepAppointment() {
       }
       
       // Hiển thị tất cả shifts (kể cả khi chưa có slots - backend sẽ tự động tạo khi reschedule)
-      const shiftsWithAvailableSlots = shifts
-        .map((s) => {
-          const slots = (s as any).slots || [];
-          const availableCount = slots.filter(
-            (slot: any) => slot.status === "AVAILABLE"
-          ).length;
-          return {
-            ...s,
-            slots,
-            availableSlotsCount: availableCount,
-          };
-        });
+      const shiftsWithAvailableSlots = shifts.map((s) => {
+        const rawSlots = Array.isArray(s.slots) ? (s.slots as DoctorShiftSlot[]) : [];
+        const availableCount = rawSlots.filter((slot) => {
+          const status = (slot.status ?? slot.slotStatus ?? "").toUpperCase();
+          return status === "AVAILABLE" || status === "FREE";
+        }).length;
+        return {
+          ...s,
+          slots: rawSlots,
+          availableSlotsCount: availableCount,
+        };
+      });
       // Không filter - hiển thị tất cả shifts, backend sẽ tự động tạo slots nếu cần
       
       setAvailableShifts(shiftsWithAvailableSlots as DoctorShiftWithSlots[]);
-    } catch (e: any) {
-      setError(e?.message || "Failed to load available shifts");
+    } catch (e: unknown) {
+      const message = e instanceof Error ? e.message : "Failed to load available shifts";
+      setError(message);
       setAvailableShifts([]);
     } finally {
       setLoadingShifts(false);
@@ -154,34 +161,68 @@ export default function RecepAppointment() {
 
   // Open reschedule modal and load available shifts
   const handleOpenReschedule = async (id: number) => {
-    const appointment = appointments.find(a => a.id === id);
-    if (!appointment) {
-      setError("Appointment not found");
-      return;
-    }
+    setError(""); // Clear previous errors
     
-    // Nếu không có doctorId trong appointment, cần fetch detail để lấy
-    let doctorId = appointment.doctorId;
-    if (!doctorId && appointment.id) {
-      const { fetchDetail } = await import("../../api/appointment");
-      const detailRes = await fetchDetail(appointment.id);
-      if (detailRes.ok && detailRes.data?.doctorId) {
-        doctorId = detailRes.data.doctorId;
-      }
-    }
-    
-    if (!doctorId) {
-      setError("Cannot determine doctor for this appointment");
-      return;
-    }
-    
+    // Mở modal ngay để user thấy UI
     setRescheduleAppointmentId(id);
-    setRescheduleDoctorId(doctorId); // Lưu doctorId vào state
     setSelectedShiftId(null);
     setRescheduleDate(date); // Default to current filter date
     setShowRescheduleModal(true);
-    // Load shifts filtered by the same doctor
-    await loadAvailableShifts(date, doctorId);
+    
+    setLoading(true);
+    
+    try {
+      // Luôn fetch detail để đảm bảo có đầy đủ thông tin (đặc biệt là doctorId)
+      const { fetchDetail } = await import("../../api/appointment");
+      const detailRes = await fetchDetail(id);
+      
+      if (!detailRes.ok || !detailRes.data) {
+        setError(detailRes.error || "Không thể tải thông tin appointment");
+        setLoading(false);
+        return;
+      }
+      
+      const appointmentDetail = detailRes.data;
+      
+      // Lấy doctorId từ detail (có thể từ doctorId trực tiếp hoặc từ shift.doctor)
+      let doctorId = appointmentDetail.doctorId;
+      
+      // Nếu vẫn không có doctorId, thử tìm từ appointment trong list
+      if (!doctorId) {
+        const appointment = appointments.find(a => a.id === id);
+        doctorId = appointment?.doctorId;
+      }
+      
+      // Nếu vẫn không có, thử lấy từ raw response data
+      if (!doctorId && detailRes.data) {
+        const rawData = detailRes.data as any;
+        // Thử các cách khác để lấy doctorId
+        if (rawData.shift?.doctor?.id) {
+          doctorId = rawData.shift.doctor.id;
+        } else if (rawData.shift?.doctorId) {
+          doctorId = rawData.shift.doctorId;
+        } else if (rawData.doctor?.id) {
+          doctorId = rawData.doctor.id;
+        }
+      }
+      
+      // Nếu vẫn không có, hiển thị lỗi nhưng vẫn giữ modal mở
+      if (!doctorId) {
+        setError("Không thể xác định bác sĩ cho appointment này. Vui lòng kiểm tra lại thông tin appointment.");
+        setLoading(false);
+        return;
+      }
+      
+      setRescheduleDoctorId(doctorId);
+      
+      // Load shifts filtered by the same doctor
+      await loadAvailableShifts(date, doctorId);
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Không thể tải thông tin appointment";
+      setError(message);
+    } finally {
+      setLoading(false);
+    }
   };
 
   // Execute reschedule with selected shift
@@ -205,8 +246,9 @@ export default function RecepAppointment() {
         } else {
         setError(res.error || "Reschedule failed");
       }
-    } catch (e: any) {
-      setError(e?.message || "Reschedule failed");
+    } catch (e: unknown) {
+      const message = e instanceof Error ? e.message : "Reschedule failed";
+      setError(message);
     } finally {
       setLoading(false);
     }
@@ -369,6 +411,15 @@ export default function RecepAppointment() {
               <Detail label="Patient">{viewItem.patientName}</Detail>
               <Detail label="Doctor">{viewItem.doctorName}</Detail>
               <Detail label="Specialty">{viewItem.specialtyName}</Detail>
+              <Detail label="Type">
+                {viewItem.type ? (
+                  <span className={`badge ${viewItem.type === "ONLINE" ? "bg-info" : "bg-secondary"}`}>
+                    {viewItem.type === "ONLINE" ? "Online" : "Offline"}
+                  </span>
+                ) : (
+                  "—"
+                )}
+              </Detail>
               <Detail label="Status">
                 <AppointmentStatus status={viewItem.status} withBadge={false} />
               </Detail>
@@ -439,6 +490,17 @@ export default function RecepAppointment() {
                 </Button>
               </>
             )}
+
+            {viewItem?.status === "CANCELLED" && (
+              <>
+                <Button
+                  variant="primary"
+                  onClick={() => handleOpenReschedule(viewItem.id)}
+                >
+                  Reschedule
+                </Button>
+              </>
+            )}
           </Stack>
         </Modal.Footer>
       </Modal>
@@ -459,6 +521,11 @@ export default function RecepAppointment() {
           <Modal.Title>Reschedule Appointment</Modal.Title>
         </Modal.Header>
         <Modal.Body>
+          {error && (
+            <div className="alert alert-danger mb-3" role="alert">
+              {error}
+            </div>
+          )}
           <div className="mb-3">
             {(() => {
               const appointment = appointments.find(a => a.id === rescheduleAppointmentId);
@@ -580,7 +647,7 @@ export default function RecepAppointment() {
 }
 
 /* ----------------------------- MINI COMPONENTS ----------------------------- */
-function Detail({ label, children }: { label: string; children: any }) {
+function Detail({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="detail-item">
       <div className="detail-label">{label}</div>

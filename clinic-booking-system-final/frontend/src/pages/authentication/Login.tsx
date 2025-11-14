@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import Input from '../components/common/Input';
-import Button from '../components/common/Button';
-import { loginApi } from '../api/auth';
-import { getErrorMessage } from '../utils/error';
-import '../styles/login.css';
-import { useToast } from '../components/common/ToastProvider';
-import { useAuth } from '../hooks/useAuth';
+import Input from '../../components/common/Input';
+import Button from '../../components/common/Button';
+import { loginApi } from '../../api/auth';
+import { getErrorMessage } from '../../utils/error';
+import '../../styles/login.css';
+import { useToast } from '../../components/common/ToastProvider';
+import { useAuth } from '../../hooks/useAuth';
 
 export default function Login() {
   const [email, setEmail] = useState('');
@@ -33,7 +33,7 @@ export default function Login() {
         navigate("/admin/dashboard", { replace: true });
       } else if (role === "Patient") {
         showSuccess('Đăng nhập thành công!');
-        navigate("/users/me", { replace: true });
+        navigate("/patient/profile", { replace: true });
       } else if (role === "Doctor") {
         showSuccess('Đăng nhập thành công!');
         navigate("/doctor/dashboard", { replace: true });
@@ -52,7 +52,6 @@ export default function Login() {
     }
   }
 
-  // Determine the backend base URL for OAuth2 (must NOT include /api or /api/v1)
   const authBase = (import.meta.env.VITE_API_URL
       ? String(import.meta.env.VITE_API_URL).replace(/\/(?:api)(?:\/v1)?\/?$/, '')
       : 'http://localhost:8080');

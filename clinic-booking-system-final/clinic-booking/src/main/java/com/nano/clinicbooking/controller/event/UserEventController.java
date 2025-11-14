@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 @RestController
-@RequestMapping("/events")
+@RequestMapping("/api/v1/events")
 @RequiredArgsConstructor
 public class UserEventController {
 
@@ -23,6 +23,14 @@ public class UserEventController {
     @GetMapping
     public ResponseEntity<List<EventResponse>> getAllAvailableEvents() {
         return ResponseEntity.ok(eventService.getAllEvents());
+    }
+
+    // ✅ 1b. Patient xem các event đã đăng ký
+    @PreAuthorize("hasAuthority('Patient')")
+    @GetMapping("/my")
+    public ResponseEntity<List<UserEventResponse>> getMyEvents(HttpServletRequest req) {
+        Long userId = (Long) req.getAttribute("userId");
+        return ResponseEntity.ok(userEventService.getUserEvents(userId));
     }
 
     // ✅ 2. User đăng ký tham gia event

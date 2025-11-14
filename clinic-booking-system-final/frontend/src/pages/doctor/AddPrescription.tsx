@@ -157,8 +157,9 @@ export default function AddPrescription() {
         } else {
           setError(res.error || "Failed to load appointment");
         }
-      } catch (e: any) {
-        setError(e?.message || "Failed to load appointment");
+      } catch (e: unknown) {
+        const message = e instanceof Error ? e.message : "Failed to load appointment";
+        setError(message);
       }
     })();
   }, [appointmentId, isEditMode]);
@@ -332,8 +333,10 @@ export default function AddPrescription() {
       } else {
         setError(res.error || `Failed to ${isEditMode ? "update" : "create"} prescriptions`);
       }
-    } catch (e: any) {
-      setError(e?.message || "Failed to create prescriptions");
+    } catch (e: unknown) {
+      const message =
+        e instanceof Error ? e.message : "Failed to create prescriptions";
+      setError(message);
     } finally {
       setLoading(false);
     }
@@ -360,7 +363,7 @@ export default function AddPrescription() {
                 <div><strong>Date:</strong> {appointment.appointmentDate} {appointment.appointmentTime}</div>
               </div>
               <div className="col-md-6">
-                <div><strong>Status:</strong> <AppointmentStatus status={normStatus(appointment.status as any)} withBadge={false} /></div>
+                <div><strong>Status:</strong> <AppointmentStatus status={normStatus(appointment.status)} withBadge={false} /></div>
                 {appointment.doctorName && <div><strong>Doctor:</strong> {appointment.doctorName}</div>}
               </div>
             </div>
@@ -539,4 +542,3 @@ export default function AddPrescription() {
     </Modal>
   );
 }
-

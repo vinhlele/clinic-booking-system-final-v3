@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import Input from '../components/common/Input';
-import Button from '../components/common/Button';
-import { registerApi } from '../api/auth';
-import { getErrorMessage } from '../utils/error';
-import '../styles/register.css';
-import { useToast } from '../components/common/ToastProvider';
+import Input from '../../components/common/Input';
+import Button from '../../components/common/Button';
+import { registerApi } from '../../api/auth';
+import { getErrorMessage } from '../../utils/error';
+import '../../styles/register.css';
+import { useToast } from '../../components/common/ToastProvider';
 
 type FormState = {
   fullName: string;

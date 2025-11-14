@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Alert, Badge, Card, Col, Container, Form, Row, Spinner } from 'react-bootstrap';
+import { Alert, Card, Col, Container, Form, Row, Spinner } from 'react-bootstrap';
 import { useNavigate } from 'react-router-dom';
 import { fetchDoctorsAll, type Doctor } from '../../api/doctor';
 import { fetchSpecialties, type Specialty } from '../../api/specialty';

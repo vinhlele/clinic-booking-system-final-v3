@@ -1,10 +1,10 @@
 import { Card } from 'react-bootstrap';
 
 interface PatientRecordProps {
-  user: any;
+  user?: any;
 }
 
-const PatientRecord: React.FC<PatientRecordProps> = ({ user }) => {
+const PatientRecord: React.FC<PatientRecordProps> = () => {
   return (
     <div>
       <h4 className="mb-4">Hồ sơ bệnh nhân</h4>

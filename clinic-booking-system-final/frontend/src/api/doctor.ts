@@ -16,6 +16,10 @@ export type Doctor = {
 
   specialtyId?: number;
   specialtyName?: string;
+  avatarUrl?: string;
+  imageUrl?: string;
+  photoUrl?: string;
+  profileImage?: string;
 };
 
 export type CreateDoctorPayload = {
@@ -41,45 +45,86 @@ export type UpdateDoctorPayload = {
 };
 
 /* Chuẩn hoá response */
-function pickArray<T = any>(data: any): T[] {
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function pickArray<T>(data: unknown): T[] {
   if (Array.isArray(data)) return data as T[];
-  if (Array.isArray(data?.items)) return data.items as T[];
-  if (Array.isArray(data?.data)) return data.data as T[];
+  if (isRecord(data)) {
+    if (Array.isArray(data.items)) return data.items as T[];
+    if (Array.isArray(data.data)) return data.data as T[];
+  }
   return [];
 }
-function pickObject<T = any>(data: any): T {
-  if (data?.data && typeof data.data === "object") return data.data as T;
+
+function pickObject<T>(data: unknown): T {
+  if (isRecord(data) && isRecord(data.data)) {
+    return data.data as T;
+  }
   return data as T;
 }
 
 /* Map về shape FE thống nhất */
-function normalizeDoctor(raw: any): Doctor {
-  if (!raw || typeof raw !== "object") return raw as Doctor;
+function normalizeDoctor(raw: unknown): Doctor {
+  if (!isRecord(raw)) {
+    return {
+      id: Number((raw as { id?: number })?.id ?? 0),
+      fullName: "",
+    };
+  }
+
+  const specialtyRaw = isRecord(raw.specialty) ? raw.specialty : undefined;
+  const specialitiesList = Array.isArray(raw["specialities"])
+    ? raw["specialities"].filter(isRecord)
+    : undefined;
+  const specialtySource = specialtyRaw ?? specialitiesList?.[0];
 
   const specialtyId =
-    raw.specialtyId ?? raw.specialty?.id ?? raw.specialityId ?? raw.specialities?.[0]?.id;
+    typeof raw.specialtyId === "number"
+      ? raw.specialtyId
+      : typeof raw["specialityId"] === "number"
+      ? (raw["specialityId"] as number)
+      : typeof specialtySource?.id === "number"
+      ? specialtySource.id
+      : undefined;
+
   const specialtyName =
-    raw.specialtyName
-      ?? raw.specialty?.name
-      ?? raw.specialityName
-      ?? raw.specialities?.[0]?.name
-      ?? raw.specialization // BE AdminController/DoctorService uses 'specialization'
-    ;
+    typeof raw.specialtyName === "string"
+      ? raw.specialtyName
+      : typeof raw["specialityName"] === "string"
+      ? (raw["specialityName"] as string)
+      : typeof specialtySource?.name === "string"
+      ? specialtySource.name
+      : typeof raw.specialization === "string"
+      ? raw.specialization
+      : undefined;
+
+  const avatar =
+    (typeof raw.avatarUrl === "string" && raw.avatarUrl) ||
+    (typeof raw.imageUrl === "string" && raw.imageUrl) ||
+    (typeof raw.photoUrl === "string" && raw.photoUrl) ||
+    (typeof raw.profileImage === "string" && raw.profileImage) ||
+    undefined;
 
   return {
-    id: Number(raw.id),
-    fullName: raw.fullName ?? raw.name ?? "",
-    email: raw.email,
-    phoneNumber: raw.phoneNumber,
-    gender: raw.gender,
-    degree: raw.degree,
-    description: raw.description,
-    experience: raw.experience,
+    id: Number(raw.id ?? 0),
+    fullName: (raw.fullName as string | undefined) ?? (raw.name as string | undefined) ?? "",
+    email: typeof raw.email === "string" ? raw.email : undefined,
+    phoneNumber: typeof raw.phoneNumber === "string" ? raw.phoneNumber : undefined,
+    gender: raw.gender === "Male" || raw.gender === "Female" || raw.gender === "Other" ? raw.gender : undefined,
+    degree: typeof raw.degree === "string" ? raw.degree : undefined,
+    description: typeof raw.description === "string" ? raw.description : undefined,
+    experience: typeof raw.experience === "string" ? raw.experience : undefined,
     specialtyId,
     specialtyName,
+    avatarUrl: avatar,
+    imageUrl: typeof raw.imageUrl === "string" ? raw.imageUrl : undefined,
+    photoUrl: typeof raw.photoUrl === "string" ? raw.photoUrl : undefined,
+    profileImage: typeof raw.profileImage === "string" ? raw.profileImage : undefined,
   };
 }
-function normalizeDoctorArray(list: any[]): Doctor[] {
+function normalizeDoctorArray(list: unknown[]): Doctor[] {
   return (list || []).map(normalizeDoctor);
 }
 

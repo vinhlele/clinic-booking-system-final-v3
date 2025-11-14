@@ -33,4 +33,7 @@ public class AppointmentDto {
 
     private List<PrescriptionDto> prescriptions;
 
+    // Type: ONLINE hoặc OFFLINE (cho frontend hiển thị badge)
+    private String type;
+
 }
