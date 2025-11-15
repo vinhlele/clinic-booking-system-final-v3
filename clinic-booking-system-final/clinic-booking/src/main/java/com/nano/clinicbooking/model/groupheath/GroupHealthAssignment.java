@@ -11,7 +11,7 @@ import lombok.*;
 @Table(
         name = "group_health_assignments",
         uniqueConstraints = @UniqueConstraint(
-                columnNames = {"request_id", "doctor_id", "shift_id", "specialty_id"}
+                columnNames = {"request_id", "doctor_id", "shift_id", "specialty_id", "part_index"}
         )
 )
 @Getter
@@ -41,8 +41,20 @@ public class GroupHealthAssignment {
     @JoinColumn(name = "shift_id")
     private DoctorShift shift;
 
-    // Đối với group health: không còn dùng để phân bổ số lượng,
-    // chỉ để không bị null trong DB -> set mặc định = 1 khi approve
+    /**
+     * partIndex: nhóm dữ liệu sau khi split excel.
+     * Ví dụ:
+     *  - partIndex = 1  -> 20 người đầu
+     *  - partIndex = 2  -> 20 người tiếp theo
+     *
+     * Tất cả bác sĩ được phân vào cùng một ca (shift) muốn dùng chung group
+     * thì chỉ cần gán cùng một partIndex cho các assignment đó.
+     */
+    @Column(name = "part_index")
+    private Integer partIndex;
+
+    // Đối với group health: không còn dùng để phân bổ số lượng chi tiết,
+    // chỉ để không bị null trong DB -> có thể set mặc định = 1 hoặc = số người / bác sĩ nếu sau này dùng.
     private Integer capacityAllocated;
 
     private String note;
@@ -53,4 +65,8 @@ public class GroupHealthAssignment {
 
     @Column(name = "result_file_path")
     private String resultFilePath;
+
+    @Column(name = "is_completed", nullable = false)
+    @Builder.Default
+    private Boolean isCompleted = false; // Bác sĩ đã đánh dấu hoàn tất (không thể upload nữa)
 }

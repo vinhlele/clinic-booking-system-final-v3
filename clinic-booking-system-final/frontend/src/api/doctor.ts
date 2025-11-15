@@ -13,6 +13,7 @@ export type Doctor = {
   degree?: string;
   description?: string;
   experience?: string;
+  consultationFee?: number; // Phí khám của bác sĩ
 
   specialtyId?: number;
   specialtyName?: string;
@@ -107,6 +108,12 @@ function normalizeDoctor(raw: unknown): Doctor {
     (typeof raw.profileImage === "string" && raw.profileImage) ||
     undefined;
 
+  const consultationFee = typeof raw.consultationFee === "number" 
+    ? raw.consultationFee 
+    : typeof raw.consultationFee === "string" 
+    ? parseFloat(raw.consultationFee) 
+    : undefined;
+
   return {
     id: Number(raw.id ?? 0),
     fullName: (raw.fullName as string | undefined) ?? (raw.name as string | undefined) ?? "",
@@ -116,6 +123,7 @@ function normalizeDoctor(raw: unknown): Doctor {
     degree: typeof raw.degree === "string" ? raw.degree : undefined,
     description: typeof raw.description === "string" ? raw.description : undefined,
     experience: typeof raw.experience === "string" ? raw.experience : undefined,
+    consultationFee: isNaN(consultationFee as number) ? undefined : consultationFee,
     specialtyId,
     specialtyName,
     avatarUrl: avatar,

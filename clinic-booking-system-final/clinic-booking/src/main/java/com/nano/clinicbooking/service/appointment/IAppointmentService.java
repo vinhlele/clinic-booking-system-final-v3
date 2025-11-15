@@ -53,4 +53,12 @@ public interface IAppointmentService {
     @Transactional
     AppointmentDto startOnlineConsultation(Long appointmentId);
 
+    // 🏥 Receptionist: Tạo appointment cho bệnh nhân walk-in
+    @Transactional
+    Appointment createWalkInAppointment(com.nano.clinicbooking.dto.request.WalkInAppointmentRequest request, Long specialtyId, Long doctorId);
+
+    // 👨‍⚕️ Doctor: Tạo follow-up appointment từ appointment đã completed
+    @Transactional
+    Appointment createFollowUpAppointment(Long originalAppointmentId, Long newShiftId);
+
 }

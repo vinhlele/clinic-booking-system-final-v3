@@ -13,4 +13,6 @@ public interface DoctorGroupHealthService {
     String uploadResultFile(Long requestId, int partIndex, Long doctorId, MultipartFile file) throws Exception;
 
     String uploadWholeGroupResult(Long requestId, Long doctorId, MultipartFile file) throws Exception;
+
+    void markAssignmentCompleted(Long requestId, Long doctorId, Integer partIndex);
 }

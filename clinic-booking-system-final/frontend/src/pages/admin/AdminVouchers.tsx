@@ -200,6 +200,14 @@ export default function AdminVouchers() {
       setError("Vui lòng chọn hạn sử dụng hợp lệ.");
       return;
     }
+    
+    // Validate hạn sử dụng không được là quá khứ
+    const expiryDate = new Date(form.expiryDateLocal);
+    const now = new Date();
+    if (expiryDate < now) {
+      setError("Hạn sử dụng không được là quá khứ.");
+      return;
+    }
 
     const payload: VoucherPayload = {
       code: form.code.trim(),
@@ -384,7 +392,20 @@ export default function AdminVouchers() {
               <Form.Control
                 type="datetime-local"
                 value={form.expiryDateLocal}
-                onChange={(e) => handleFormChange("expiryDateLocal", e.target.value)}
+                min={(() => {
+                  const now = new Date();
+                  return now.toISOString().slice(0, 16);
+                })()}
+                onChange={(e) => {
+                  const selectedDate = new Date(e.target.value);
+                  const now = new Date();
+                  if (selectedDate < now) {
+                    setError("Hạn sử dụng không được là quá khứ.");
+                  } else {
+                    setError("");
+                  }
+                  handleFormChange("expiryDateLocal", e.target.value);
+                }}
                 required
               />
             </Form.Group>

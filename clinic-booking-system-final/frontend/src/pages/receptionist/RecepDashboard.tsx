@@ -1,10 +1,16 @@
-export default function RecepDashboard() {
+function RecepDashboard() {
   return (
     <div>
-      <h5 className="mb-3">Receptionist Overview</h5>
-      <p className="text-muted">Welcome to your dashboard.</p>
+      <h2>Bảng điều khiển lễ tân</h2>
+      <p>Đang chờ thông báo lịch hẹn mới...</p>
+      <p className="text-muted">
+        Thông báo sẽ tự động hiển thị khi có lịch hẹn mới được đặt.
+      </p>
     </div>
   );
 }
+
+export default RecepDashboard;
+
 
 

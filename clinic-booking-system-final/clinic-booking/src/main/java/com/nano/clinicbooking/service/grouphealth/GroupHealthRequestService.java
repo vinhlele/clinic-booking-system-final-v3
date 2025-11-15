@@ -5,17 +5,22 @@ import com.nano.clinicbooking.dto.request.groupheath.GroupHealthRequestUploadReq
 import com.nano.clinicbooking.dto.response.groupheath.GroupHealthRequestResponse;
 import com.nano.clinicbooking.model.groupheath.GroupHealthRequest;
 import com.nano.clinicbooking.model.Specialty;
+import com.nano.clinicbooking.model.User;
 import com.nano.clinicbooking.repository.grouphealth.GroupHealthRequestRepository;
 import com.nano.clinicbooking.repository.SpecialtyRepository;
+import com.nano.clinicbooking.repository.search_user.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.io.File;
 import java.io.IOException;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -25,6 +30,7 @@ public class GroupHealthRequestService {
 
     private final GroupHealthRequestRepository repository;
     private final SpecialtyRepository specialtyRepository;
+    private final UserRepository userRepository;
     private final EntityConverter<GroupHealthRequest, GroupHealthRequestResponse> converter;
 
     @Value("${upload.path:uploads/excel}")
@@ -49,6 +55,13 @@ public class GroupHealthRequestService {
                 .map(Specialty::getName)
                 .collect(Collectors.joining(", "));
 
+        // ✅ Lấy User từ userId (nếu có)
+        User createdBy = null;
+        if (request.getCreatedByUserId() != null) {
+            Optional<User> userOpt = userRepository.findById(request.getCreatedByUserId());
+            createdBy = userOpt.orElse(null);
+        }
+
         // ✅ Tạo entity và lưu DB
         GroupHealthRequest entity = GroupHealthRequest.builder()
                 .groupName(request.getGroupName())
@@ -57,10 +70,17 @@ public class GroupHealthRequestService {
                 .preferredDate(request.getPreferredDate() != null ? request.getPreferredDate() : LocalDate.now())
                 .excelFilePath(uploadDir + "/" + fileName) // dùng đường dẫn tương đối
                 .status(GroupHealthRequest.RequestStatus.PENDING)
+                .createdBy(createdBy) // ✅ Lưu thông tin người tạo
                 .build();
 
         repository.save(entity);
 
+        return converter.mapEntityToDto(entity, GroupHealthRequestResponse.class);
+    }
+
+    public GroupHealthRequestResponse getRequestById(Long id) {
+        GroupHealthRequest entity = repository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Group health request not found"));
         return converter.mapEntityToDto(entity, GroupHealthRequestResponse.class);
     }
 }

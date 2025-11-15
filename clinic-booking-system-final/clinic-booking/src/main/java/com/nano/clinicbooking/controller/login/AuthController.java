@@ -6,9 +6,7 @@ import com.nano.clinicbooking.dto.request.LoginRequest;
 import com.nano.clinicbooking.dto.request.RegistrationRequest;
 import com.nano.clinicbooking.dto.response.ApiResponse;
 import com.nano.clinicbooking.security.JwtService;
-import com.nano.clinicbooking.dto.request.ChangePasswordRequest;
 import com.nano.clinicbooking.service.email.send_register.AiEmailService;
-import com.nano.clinicbooking.service.reset_password.PatientPasswordService;
 import com.nano.clinicbooking.service.user.UserService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -27,7 +25,6 @@ public class AuthController {
     private final JwtService jwtService;
     private final UserService userService;
     private final PasswordEncoder passwordEncoder;
-    private final PatientPasswordService passwordService;
     // 🟢 1️⃣ Đăng ký bệnh nhân (Public)
     // Mặc định userType = "Patient"
     @PostMapping("/register")
@@ -98,26 +95,6 @@ public class AuthController {
         } catch (Exception e) {
             return ResponseEntity.internalServerError()
                     .body(new ApiResponse("Server error: " + e.getMessage(), null));
-        }
-    }
-
-    // 🔵 4️⃣ Đổi mật khẩu (cho patient đã đăng nhập)
-    @PostMapping("/change-password")
-    public ResponseEntity<ApiResponse> changePassword(@RequestBody ChangePasswordRequest request) {
-        try {
-            String message = passwordService.changePassword(
-                    request.getEmail(),
-                    request.getOldPassword(),        // Mật khẩu hiện tại
-                    request.getNewPassword(),       // Mật khẩu mới patient muốn đặt
-                    request.getConfirmPassword()    // Xác nhận mật khẩu mới
-            );
-            return ResponseEntity.ok(new ApiResponse(message, null));
-        } catch (RuntimeException e) {
-            return ResponseEntity.badRequest()
-                    .body(new ApiResponse(e.getMessage(), null));
-        } catch (Exception e) {
-            return ResponseEntity.internalServerError()
-                    .body(new ApiResponse("Lỗi server: " + e.getMessage(), null));
         }
     }
 }

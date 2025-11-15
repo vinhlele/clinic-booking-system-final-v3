@@ -56,6 +56,7 @@ public class DoctorController {
         dto.setDegree(d.getDegree());
         dto.setDescription(d.getDescription());
         dto.setExperience(d.getExperience());
+        dto.setConsultationFee(d.getConsultationFee());
         if (d.getSpecialty() != null) {
             dto.setSpecialtyId(d.getSpecialty().getId());
             dto.setSpecialtyName(d.getSpecialty().getName());

@@ -39,6 +39,29 @@ public class  AppointmentController {
         return ResponseEntity.ok(new ApiResponse("Appointment created", dto));
     }
 
+    // 🏥 Receptionist: Đặt lịch cho bệnh nhân walk-in (chưa có tài khoản)
+    @PreAuthorize("hasAnyAuthority('Receptionist','Admin')")
+    @PostMapping("/create-walkin")
+    public ResponseEntity<ApiResponse> createWalkIn(
+            @RequestBody com.nano.clinicbooking.dto.request.WalkInAppointmentRequest body,
+            @RequestParam Long specialtyId,
+            @RequestParam(required=false) Long doctorId) {
+        var created = appointmentService.createWalkInAppointment(body, specialtyId, doctorId);
+        var dto = appointmentService.getAppointmentById(created.getId());
+        return ResponseEntity.ok(new ApiResponse("Walk-in appointment created", dto));
+    }
+
+    // 👨‍⚕️ Doctor: Tạo follow-up appointment từ appointment đã completed
+    @PreAuthorize("hasAnyAuthority('Doctor','Admin')")
+    @PostMapping("/create-followup")
+    public ResponseEntity<ApiResponse> createFollowUp(
+            @RequestParam Long originalAppointmentId,
+            @RequestParam Long newShiftId) {
+        var created = appointmentService.createFollowUpAppointment(originalAppointmentId, newShiftId);
+        var dto = appointmentService.getAppointmentById(created.getId());
+        return ResponseEntity.ok(new ApiResponse("Follow-up appointment created", dto));
+    }
+
     @PreAuthorize("hasAnyAuthority('Admin','Receptionist')")
     @GetMapping("/all")
     public ResponseEntity<ApiResponse> getAll() {
@@ -97,7 +120,7 @@ public class  AppointmentController {
     }
 
     /** 🟡 RECEPTIONIST — Check-in bệnh nhân */
-    @PreAuthorize("hasAnyAuthority('Receptionist','Admin')")
+    @PreAuthorize("hasAnyAuthority('Receptionist','Admin', 'Patient')")
     @PutMapping("/checkin/{id}")
     public ResponseEntity<ApiResponse> checkIn(@PathVariable Long id) {
         AppointmentDto dto = appointmentService.changeStatus(id, AppointmentStatus.CHECKED_IN, null);
@@ -123,8 +146,9 @@ public class  AppointmentController {
 
     @PreAuthorize("hasAnyAuthority('Receptionist','Patient')")
     @PutMapping("/cancel/{id}")
-    public ResponseEntity<ApiResponse> cancelAppointment(@PathVariable Long id) {
-        AppointmentDto dto = appointmentService.changeStatus(id, AppointmentStatus.CANCELLED, null);
+    public ResponseEntity<ApiResponse> cancelAppointment(HttpServletRequest req, @PathVariable Long id) {
+        Long actorId = (Long) req.getAttribute("userId");
+        AppointmentDto dto = appointmentService.changeStatus(id, AppointmentStatus.CANCELLED, actorId);
         return ResponseEntity.ok(new ApiResponse("Appointment canceled", dto));
     }
 

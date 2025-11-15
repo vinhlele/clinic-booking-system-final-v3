@@ -5,8 +5,10 @@ import com.nano.clinicbooking.dto.request.groupheath.CapacitySplitRequest;
 import com.nano.clinicbooking.dto.request.groupheath.GroupApproveRequest;
 import com.nano.clinicbooking.dto.response.groupheath.CapacitySplitResponse;
 import com.nano.clinicbooking.dto.response.groupheath.GroupApprovalSummaryResponse;
+import com.nano.clinicbooking.dto.response.groupheath.GroupHealthRequestResponse;
 import com.nano.clinicbooking.dto.response.groupheath.GroupHealthSummaryResponse;
 import com.nano.clinicbooking.service.grouphealth.GroupHealthApprovalService;
+import com.nano.clinicbooking.service.grouphealth.GroupHealthRequestService;
 import com.nano.clinicbooking.service.grouphealth.SplitExcelService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -17,13 +19,14 @@ import java.util.Map;
 
 
 @RestController
-@RequestMapping("/api/admin/group-health")
+@RequestMapping("/admin/group-health")
 @RequiredArgsConstructor
 public class GroupHealthAdminController {
 
 
     private final GroupHealthApprovalService approvalService;
     private final SplitExcelService splitService;
+    private final GroupHealthRequestService groupHealthRequestService;
 
     @GetMapping
     public ResponseEntity<List<GroupHealthSummaryResponse>> getAllRequests(
@@ -35,12 +38,31 @@ public class GroupHealthAdminController {
         return ResponseEntity.ok(list);
     }
 
+    @GetMapping("/{id}/details")
+    public ResponseEntity<GroupApprovalSummaryResponse> getRequestDetails(@PathVariable Long id) {
+        return ResponseEntity.ok(approvalService.getRequestDetails(id));
+    }
+
+    @GetMapping("/{id}")
+    public ResponseEntity<GroupHealthRequestResponse> getRequest(@PathVariable Long id) {
+        return ResponseEntity.ok(groupHealthRequestService.getRequestById(id));
+    }
 
     @PostMapping("/{id}/approve")
     public ResponseEntity<GroupApprovalSummaryResponse> approve(
             @PathVariable Long id,
             @RequestBody GroupApproveRequest body) {
         return ResponseEntity.ok(approvalService.approve(id, body));
+    }
+
+    @PostMapping("/{id}/parts/{partIndex}/approve")
+    public ResponseEntity<GroupApprovalSummaryResponse> approveForPart(
+            @PathVariable Long id,
+            @PathVariable Integer partIndex,
+            @RequestBody GroupApproveRequest body) {
+
+        // Không cần set lại vào body nữa, để service xử lý partIndex
+        return ResponseEntity.ok(approvalService.approvePart(id, partIndex, body));
     }
 
     @PostMapping("/{id}/split")
@@ -72,6 +94,5 @@ public class GroupHealthAdminController {
             @PathVariable Long id) throws Exception {
         return ResponseEntity.ok(approvalService.approveResultsAndSendToCustomer(id));
     }
-
 
 }

@@ -96,6 +96,6 @@ public class Appointment {
     // ✅ Sinh mã duy nhất theo prefix (ONL/OFF) và UUID
     public void generateAppointmentNo(AppointmentType type) {
         String prefix = (type == AppointmentType.ONLINE) ? "ONL" : "OFF";
-        this.appointmentNo = prefix + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+        this.appointmentNo = prefix + UUID.randomUUID().toString().substring(0, 8);
     }
 }

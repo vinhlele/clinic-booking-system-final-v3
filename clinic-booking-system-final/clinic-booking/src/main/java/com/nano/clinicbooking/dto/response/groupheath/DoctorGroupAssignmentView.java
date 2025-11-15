@@ -22,4 +22,10 @@ public class DoctorGroupAssignmentView {
     private String shiftType;        // MORNING / AFTERNOON / EVENING
 
     private Integer capacityAllocated; // số người được phân bổ cho bác sĩ này
+
+    private Integer partIndex;
+    private String resultStatus; // NONE, UPLOADED, APPROVED, REJECTED
+    
+    // Bác sĩ đã đánh dấu hoàn tất (không thể upload nữa)
+    private Boolean isCompleted;
 }

@@ -6,15 +6,34 @@ import { createShift, fetchMyShifts, type CreateShiftPayload, type DoctorShift, 
 const slotOrder: ShiftType[] = ["MORNING", "AFTERNOON", "EVENING"];
 const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
-function getISOWeekStart(date = new Date()) {
-  const d = new Date(date);
-  const day = d.getDay();
-  const diff = (day === 0 ? -6 : 1) - day; // Monday as start
+// Parse ISO date string (yyyy-mm-dd) to local Date object (tránh timezone issues)
+function parseISODate(isoStr: string): Date {
+  const [year, month, day] = isoStr.split('-').map(Number);
+  return new Date(year, month - 1, day, 0, 0, 0, 0);
+}
+
+function getISOWeekStart(date: Date | string = new Date()) {
+  const d = typeof date === 'string' ? parseISODate(date) : new Date(date);
+  const day = d.getDay(); // 0..Sun, 1..Mon, ..., 6..Sat
+  // Tính số ngày cần lùi để về thứ 2
+  // Nếu là Chủ nhật (0): lùi 6 ngày
+  // Nếu là Thứ 2 (1): không lùi (0)
+  // Nếu là Thứ 3 (2): lùi 1 ngày
+  // ...
+  // Nếu là Thứ 7 (6): lùi 5 ngày
+  const diff = day === 0 ? -6 : 1 - day;
   d.setDate(d.getDate() + diff);
   d.setHours(0, 0, 0, 0);
   return d;
 }
-function toISO(date: Date) { return date.toISOString().slice(0, 10); }
+
+function toISO(date: Date) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
 function formatDM(date: Date) {
   const dd = String(date.getDate()).padStart(2, "0");
   const mm = String(date.getMonth() + 1).padStart(2, "0");
@@ -28,7 +47,8 @@ export default function CreateShift() {
 
   // Week picker
   const [dateStr, setDateStr] = useState<string>(toISO(new Date()));
-  const monday = useMemo(() => getISOWeekStart(new Date(dateStr)), [dateStr]);
+  // Parse dateStr trực tiếp để tránh timezone issues
+  const monday = useMemo(() => getISOWeekStart(dateStr), [dateStr]);
   const headers = useMemo(() => {
     const list: { iso: string; label: string; isPast: boolean }[] = [];
     const todayISO = toISO(new Date());

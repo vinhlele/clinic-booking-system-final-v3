@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import {
-  Button,
   Col,
   Form,
   InputGroup,
@@ -10,6 +9,7 @@ import {
   Stack,
   Table,
 } from "react-bootstrap";
+import Button from "../../components/common/Button";
 import type { Appointment } from "../../api/appointment";
 import {
   fetchByStatusAndDate,
@@ -22,6 +22,8 @@ import {
   checkinAppointment,
   cancelAppointment,
   rescheduleAppointment,
+  bookWalkInAppointment,
+  type WalkInAppointmentPayload,
 } from "../../api/appointment";
 
 import AppointmentStatus from "../../components/appointment/AppointmentStatus";
@@ -33,6 +35,8 @@ import {
   type DoctorShift,
   type DoctorShiftSlot,
 } from "../../api/shift";
+import { fetchSpecialties, type Specialty } from "../../api/specialty";
+import { fetchDoctorsBySpecialty, type Doctor } from "../../api/doctor";
 import Paging from "../../components/common/Paging";
 import "../../styles/appointmentlist.css";
 
@@ -40,6 +44,59 @@ import "../../styles/appointmentlist.css";
 type DoctorShiftWithSlots = DoctorShift & {
   availableSlotsCount?: number;
 };
+
+/* ----------------------------- HELPER FUNCTIONS ----------------------------- */
+// Helper function to check if a shift can be booked based on current time
+function isShiftBookable(shift: DoctorShift, targetDate: string): boolean {
+  const today = toISODateInput(new Date());
+  
+  // Nếu đặt ngày mai trở đi, cho phép đặt tất cả shifts
+  if (targetDate > today) {
+    return true;
+  }
+  
+  // Nếu đặt ngày hôm nay, chỉ cho đặt shift sau thời gian hiện tại
+  if (targetDate === today) {
+    const now = new Date();
+    const currentHour = now.getHours();
+    const currentMinute = now.getMinutes();
+    const currentTimeInMinutes = currentHour * 60 + currentMinute;
+    
+    // Lấy shift type từ shift
+    const shiftType = (shift.shift || shift.shiftType || shift.name || "").toUpperCase();
+    
+    // Lấy start time từ shift (có thể từ startTime, start, hoặc start_time)
+    const startTimeStr = shift.startTime || shift.start || shift.start_time || "";
+    
+    if (startTimeStr) {
+      // Parse start time (format: "HH:mm" hoặc "HH:mm:ss")
+      const timeParts = startTimeStr.split(":");
+      if (timeParts.length >= 2) {
+        const shiftStartHour = parseInt(timeParts[0], 10);
+        const shiftStartMinute = parseInt(timeParts[1], 10);
+        const shiftStartTimeInMinutes = shiftStartHour * 60 + shiftStartMinute;
+        
+        // Chỉ cho đặt nếu shift start time > current time
+        return shiftStartTimeInMinutes > currentTimeInMinutes;
+      }
+    }
+    
+    // Fallback: dựa vào shift type nếu không có startTime
+    if (shiftType === "MORNING") {
+      // MORNING: 08:00 - 12:00, chỉ cho đặt nếu hiện tại < 08:00
+      return currentTimeInMinutes < 8 * 60; // 480 minutes
+    } else if (shiftType === "AFTERNOON") {
+      // AFTERNOON: 13:00 - 17:00, chỉ cho đặt nếu hiện tại < 13:00
+      return currentTimeInMinutes < 13 * 60; // 780 minutes
+    } else if (shiftType === "EVENING") {
+      // EVENING: 18:00 - 21:00, chỉ cho đặt nếu hiện tại < 18:00
+      return currentTimeInMinutes < 18 * 60; // 1080 minutes
+    }
+  }
+  
+  // Nếu đặt ngày quá khứ, không cho đặt
+  return false;
+}
 
 /* ----------------------------- MAIN COMPONENT ----------------------------- */
 export default function RecepAppointment() {
@@ -68,10 +125,69 @@ export default function RecepAppointment() {
   const [page, setPage] = useState<number>(1);
   const pageSize = 10;
 
+  // Book appointment modal state (chỉ cho bệnh nhân mới)
+  const [showBookModal, setShowBookModal] = useState<boolean>(false);
+  
+  // Appointment booking form
+  const [bookSpecialtyId, setBookSpecialtyId] = useState<string>("");
+  const [bookDoctorId, setBookDoctorId] = useState<string>("");
+  const [bookDate, setBookDate] = useState<string>(() => toISODateInput(new Date()));
+  const [bookShiftId, setBookShiftId] = useState<number | null>(null);
+  const [bookReason, setBookReason] = useState<string>("");
+  const [bookPatientName, setBookPatientName] = useState<string>("");
+  const [bookPatientGender, setBookPatientGender] = useState<string>("");
+  const [bookPatientPhone, setBookPatientPhone] = useState<string>("");
+  const [bookPatientEmail, setBookPatientEmail] = useState<string>("");
+  const [bookPatientDob, setBookPatientDob] = useState<string>("");
+  
+  const [bookSpecialties, setBookSpecialties] = useState<Specialty[]>([]);
+  const [bookDoctors, setBookDoctors] = useState<Doctor[]>([]);
+  const [bookShifts, setBookShifts] = useState<DoctorShiftWithSlots[]>([]);
+  const [loadingBookShifts, setLoadingBookShifts] = useState<boolean>(false);
+  const [submittingBooking, setSubmittingBooking] = useState<boolean>(false);
+
   /* ----- LOAD DATA ----- */
   useEffect(() => {
     loadAppointments(status, date);
   }, [status, date]);
+
+  // Load specialties when book modal opens
+  useEffect(() => {
+    if (showBookModal) {
+      fetchSpecialties().then(setBookSpecialties).catch(() => setBookSpecialties([]));
+    }
+  }, [showBookModal]);
+
+  // Load doctors when specialty changes
+  useEffect(() => {
+    if (bookSpecialtyId) {
+      fetchDoctorsBySpecialty(Number(bookSpecialtyId))
+        .then(setBookDoctors)
+        .catch(() => setBookDoctors([]));
+      setBookDoctorId("");
+    } else {
+      setBookDoctors([]);
+      setBookDoctorId("");
+    }
+  }, [bookSpecialtyId]);
+
+  // Load shifts when doctor and date change
+  useEffect(() => {
+    if (bookDate) {
+      if (bookDoctorId) {
+        loadBookShifts(bookDate, Number(bookDoctorId));
+      } else if (bookSpecialtyId && bookDoctors.length > 0) {
+        // If no doctor selected but specialty is selected, load shifts from all doctors in specialty
+        loadBookShiftsForSpecialty(bookDate);
+      } else {
+        setBookShifts([]);
+        setBookShiftId(null);
+      }
+    } else {
+      setBookShifts([]);
+      setBookShiftId(null);
+    }
+  }, [bookDoctorId, bookDate, bookSpecialtyId, bookDoctors.length]);
 
   async function loadAppointments(st: UiStatus | "ALL", d: string) {
     setLoading(true);
@@ -101,7 +217,20 @@ export default function RecepAppointment() {
   };
 
   const handleCheckin = async (id: number) => {
+    if (!viewItem) {
+      setError("Không tìm thấy thông tin appointment");
+      return;
+    }
+
+    // Kiểm tra appointment date phải là ngày hiện tại
+    const today = toISODateInput(new Date());
+    if (viewItem.appointmentDate !== today) {
+      setError("Chỉ có thể check-in cho các appointment trong ngày hôm nay");
+      return;
+    }
+
     setLoading(true);
+    setError("");
     const res = await checkinAppointment(id);
     if (res.ok) await loadAppointments(status, date);
     else setError(res.error || "Check-in failed");
@@ -254,6 +383,167 @@ export default function RecepAppointment() {
     }
   };
 
+  // Load shifts for booking by doctor
+  const loadBookShifts = async (targetDate: string, doctorId: number) => {
+    setLoadingBookShifts(true);
+    try {
+      const shifts = await fetchShiftsByDoctorAndDate(doctorId, targetDate);
+      // Filter shifts based on current time (only allow shifts after current time for today)
+      const bookableShifts = shifts.filter((s) => isShiftBookable(s, targetDate));
+      
+      const shiftsWithAvailableSlots = bookableShifts.map((s) => {
+        const rawSlots = Array.isArray(s.slots) ? (s.slots as DoctorShiftSlot[]) : [];
+        const availableCount = rawSlots.filter((slot) => {
+          const status = (slot.status ?? slot.slotStatus ?? "").toUpperCase();
+          return status === "AVAILABLE" || status === "FREE";
+        }).length;
+        return {
+          ...s,
+          slots: rawSlots,
+          availableSlotsCount: availableCount,
+        };
+      });
+      setBookShifts(shiftsWithAvailableSlots as DoctorShiftWithSlots[]);
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : "Failed to load shifts");
+      setBookShifts([]);
+    } finally {
+      setLoadingBookShifts(false);
+    }
+  };
+
+  // Load shifts for booking by specialty (all doctors in specialty)
+  const loadBookShiftsForSpecialty = async (targetDate: string) => {
+    setLoadingBookShifts(true);
+    try {
+      // Load shifts from all doctors in the specialty
+      const allShifts: DoctorShift[] = [];
+      for (const doctor of bookDoctors) {
+        try {
+          const shifts = await fetchShiftsByDoctorAndDate(doctor.id, targetDate);
+          allShifts.push(...shifts);
+        } catch (e) {
+          // Skip if error loading shifts for a doctor
+          console.warn(`Failed to load shifts for doctor ${doctor.id}:`, e);
+        }
+      }
+      
+      // Filter shifts based on current time (only allow shifts after current time for today)
+      const bookableShifts = allShifts.filter((s) => isShiftBookable(s, targetDate));
+      
+      const shiftsWithAvailableSlots = bookableShifts.map((s) => {
+        const rawSlots = Array.isArray(s.slots) ? (s.slots as DoctorShiftSlot[]) : [];
+        const availableCount = rawSlots.filter((slot) => {
+          const status = (slot.status ?? slot.slotStatus ?? "").toUpperCase();
+          return status === "AVAILABLE" || status === "FREE";
+        }).length;
+        return {
+          ...s,
+          slots: rawSlots,
+          availableSlotsCount: availableCount,
+        };
+      });
+      setBookShifts(shiftsWithAvailableSlots as DoctorShiftWithSlots[]);
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : "Failed to load shifts");
+      setBookShifts([]);
+    } finally {
+      setLoadingBookShifts(false);
+    }
+  };
+
+
+  // Handle book appointment (chỉ cho bệnh nhân mới)
+  const handleBookAppointment = async () => {
+    if (!bookSpecialtyId || !bookShiftId || !bookPatientName.trim()) {
+      setError("Vui lòng điền đầy đủ thông tin: chuyên khoa, ca khám và tên bệnh nhân");
+      return;
+    }
+
+    // Kiểm tra các trường bắt buộc
+    if (!bookPatientGender) {
+      setError("Vui lòng chọn giới tính");
+      return;
+    }
+    if (!bookPatientPhone || !bookPatientPhone.trim()) {
+      setError("Vui lòng nhập số điện thoại");
+      return;
+    }
+    if (!bookPatientEmail || !bookPatientEmail.trim()) {
+      setError("Vui lòng nhập email");
+      return;
+    }
+    if (!bookPatientDob) {
+      setError("Vui lòng nhập ngày sinh");
+      return;
+    }
+    // Validate ngày sinh phải trước hôm nay
+    const dobDate = new Date(bookPatientDob);
+    const todayForDob = new Date();
+    todayForDob.setHours(0, 0, 0, 0);
+    dobDate.setHours(0, 0, 0, 0);
+    if (dobDate >= todayForDob) {
+      setError("Ngày sinh phải trước ngày hôm nay");
+      return;
+    }
+
+    // Kiểm tra ngày phải là hôm nay (walk-in appointment chỉ cho phép đặt ngày hiện tại)
+    const today = toISODateInput(new Date());
+    if (bookDate !== today) {
+      setError("Chỉ có thể đặt lịch cho ngày hôm nay");
+      return;
+    }
+
+    // Kiểm tra shift có thể đặt được không (dựa trên thời gian hiện tại)
+    const selectedShift = bookShifts.find((s) => s.id === bookShiftId);
+    if (selectedShift && !isShiftBookable(selectedShift, bookDate)) {
+      setError("Không thể đặt lịch cho ca khám này. Vui lòng chọn ca khám sau thời gian hiện tại.");
+      return;
+    }
+
+    setSubmittingBooking(true);
+    setError("");
+    try {
+      // Bệnh nhân mới - dùng endpoint walk-in
+      const walkInPayload: WalkInAppointmentPayload = {
+        patientName: bookPatientName,
+        patientPhone: bookPatientPhone || undefined,
+        patientEmail: bookPatientEmail || undefined,
+        patientGender: bookPatientGender || undefined,
+        patientDob: bookPatientDob || undefined,
+        reason: bookReason || undefined,
+        shiftId: bookShiftId!,
+      };
+      
+      const res = await bookWalkInAppointment(walkInPayload, {
+        specialtyId: Number(bookSpecialtyId),
+        doctorId: bookDoctorId ? Number(bookDoctorId) : null,
+      });
+
+      if (res.ok) {
+        await loadAppointments(status, date);
+        // Reset form
+        setShowBookModal(false);
+        setBookSpecialtyId("");
+        setBookDoctorId("");
+        setBookDate(toISODateInput(new Date()));
+        setBookShiftId(null);
+        setBookReason("");
+        setBookPatientName("");
+        setBookPatientGender("");
+        setBookPatientPhone("");
+        setBookPatientEmail("");
+        setBookPatientDob("");
+      } else {
+        setError(res.error || "Đặt lịch thất bại");
+      }
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : "Đặt lịch thất bại");
+    } finally {
+      setSubmittingBooking(false);
+    }
+  };
+
   /* ----- CLIENT FILTERS & PAGING ----- */
   const filtered = useMemo(
     () => applyClientFilters(appointments, { specialty, search }),
@@ -316,7 +606,7 @@ export default function RecepAppointment() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
-            <Button variant="outline-secondary" onClick={() => setSearch("")}>
+            <Button variant="outline-secondary" size="md" onClick={() => setSearch("")}>
               Clear
             </Button>
           </InputGroup>
@@ -333,8 +623,29 @@ export default function RecepAppointment() {
 
       {/* ---------- TABLE ---------- */}
       <div className="table-card">
-        <div className="table-title">
+        <div className="table-title d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-2">
           <h6>Appointments List</h6>
+          <Button
+            variant="primary"
+            size="md"
+            onClick={() => {
+              setShowBookModal(true);
+              setError("");
+              // Reset form về trạng thái ban đầu
+              setBookSpecialtyId("");
+              setBookDoctorId("");
+              setBookDate(toISODateInput(new Date()));
+              setBookShiftId(null);
+              setBookReason("");
+              setBookPatientName("");
+              setBookPatientGender("");
+              setBookPatientPhone("");
+              setBookPatientEmail("");
+              setBookPatientDob("");
+            }}
+          >
+            + Đặt lịch trực tiếp
+          </Button>
         </div>
 
         <Table responsive hover className="appt-table align-middle">
@@ -342,8 +653,8 @@ export default function RecepAppointment() {
             <tr>
               <th>DATE - TIME</th>
               <th>PATIENT</th>
-              <th>DOCTOR</th>
-              <th>SPECIALTY</th>
+              <th className="d-none d-md-table-cell">DOCTOR</th>
+              <th className="d-none d-lg-table-cell">SPECIALTY</th>
               <th>STATUS</th>
               <th>ACTION</th>
             </tr>
@@ -368,8 +679,8 @@ export default function RecepAppointment() {
                   {a.appointmentDate} {a.appointmentTime}
                 </td>
                 <td>{a.patientName || "N/A"}</td>
-                <td>{a.doctorName || "N/A"}</td>
-                <td>{a.specialtyName || "-"}</td>
+                <td className="d-none d-md-table-cell">{a.doctorName || "N/A"}</td>
+                <td className="d-none d-lg-table-cell">{a.specialtyName || "-"}</td>
                 <td>
                   <AppointmentStatus status={a.status} withBadge />
                 </td>
@@ -430,14 +741,15 @@ export default function RecepAppointment() {
           )}
         </Modal.Body>
         <Modal.Footer>
-          <Stack direction="horizontal" gap={2} className="ms-auto">
+          <Stack direction="horizontal" gap={2} className="ms-auto flex-wrap">
             {viewItem?.status === "PENDING_CONFIRM" && (
               <>
-                <Button onClick={() => handleConfirm(viewItem.id)}>
+                <Button variant="primary" size="md" onClick={() => handleConfirm(viewItem.id)}>
                   Confirm
                 </Button>
                 <Button
                   variant="outline-danger"
+                  size="md"
                   onClick={() => handleCancel(viewItem.id)}
                 >
                   Cancel
@@ -448,19 +760,24 @@ export default function RecepAppointment() {
             {viewItem?.status === "CONFIRMED" && (
               <>
                 <Button
-                  variant="success"
+                  variant="primary"
+                  size="md"
                   onClick={() => handleCheckin(viewItem.id)}
+                  disabled={viewItem.appointmentDate !== toISODateInput(new Date())}
+                  title={viewItem.appointmentDate !== toISODateInput(new Date()) ? "Chỉ có thể check-in cho appointment trong ngày hôm nay" : ""}
                 >
                   Check in
                 </Button>
                 <Button
                   variant="outline-secondary"
+                  size="md"
                   onClick={() => handleOpenReschedule(viewItem.id)}
                 >
                   Reschedule
                 </Button>
                 <Button
                   variant="outline-danger"
+                  size="md"
                   onClick={() => handleCancel(viewItem.id)}
                 >
                   Cancel
@@ -471,19 +788,24 @@ export default function RecepAppointment() {
             {viewItem?.status === "RESCHEDULED" && (
               <>
                 <Button
-                  variant="success"
+                  variant="primary"
+                  size="md"
                   onClick={() => handleCheckin(viewItem.id)}
+                  disabled={viewItem.appointmentDate !== toISODateInput(new Date())}
+                  title={viewItem.appointmentDate !== toISODateInput(new Date()) ? "Chỉ có thể check-in cho appointment trong ngày hôm nay" : ""}
                 >
                   Check in
                 </Button>
                 <Button
                   variant="outline-secondary"
+                  size="md"
                   onClick={() => handleOpenReschedule(viewItem.id)}
                 >
                   Reschedule
                 </Button>
                 <Button
                   variant="outline-danger"
+                  size="md"
                   onClick={() => handleCancel(viewItem.id)}
                 >
                   Cancel
@@ -495,6 +817,7 @@ export default function RecepAppointment() {
               <>
                 <Button
                   variant="primary"
+                  size="md"
                   onClick={() => handleOpenReschedule(viewItem.id)}
                 >
                   Reschedule
@@ -620,9 +943,10 @@ export default function RecepAppointment() {
           </div>
         </Modal.Body>
         <Modal.Footer>
-          <Stack direction="horizontal" gap={2} className="ms-auto">
+          <Stack direction="horizontal" gap={2} className="ms-auto flex-wrap">
               <Button
               variant="outline-secondary"
+              size="md"
               onClick={() => {
                 setShowRescheduleModal(false);
                 setSelectedShiftId(null);
@@ -634,10 +958,284 @@ export default function RecepAppointment() {
             </Button>
             <Button
               variant="primary"
+              size="md"
               onClick={handleReschedule}
               disabled={!selectedShiftId || loading}
             >
               Confirm Reschedule
+            </Button>
+          </Stack>
+        </Modal.Footer>
+      </Modal>
+
+      {/* ---------- BOOK APPOINTMENT MODAL ---------- */}
+      <Modal
+        show={showBookModal}
+        onHide={() => {
+          setShowBookModal(false);
+          setBookSpecialtyId("");
+          setBookDoctorId("");
+          setBookDate(toISODateInput(new Date()));
+          setBookShiftId(null);
+          setBookReason("");
+          setBookPatientName("");
+          setBookPatientGender("");
+          setBookPatientPhone("");
+          setBookPatientDob("");
+          setError("");
+        }}
+        centered
+        size="lg"
+      >
+        <Modal.Header closeButton>
+          <Modal.Title>Đặt lịch trực tiếp</Modal.Title>
+        </Modal.Header>
+        <Modal.Body>
+          {error && (
+            <div className="alert alert-danger mb-3" role="alert">
+              {error}
+            </div>
+          )}
+
+          <div className="alert alert-info mb-3">
+            <strong>Lưu ý:</strong> Chức năng này chỉ dành cho bệnh nhân mới đến trực tiếp phòng khám. 
+            Chỉ có thể đặt lịch cho ngày hôm nay. Chỉ có thể đặt các ca sau thời gian hiện tại.
+          </div>
+
+          {/* Appointment Details */}
+          <>
+            <h6 className="mb-3">Thông tin đặt lịch</h6>
+
+              <Row className="g-3">
+                <Col md={6}>
+                  <Form.Group>
+                    <Form.Label>Chuyên khoa <span className="text-danger">*</span></Form.Label>
+                    <Form.Select
+                      value={bookSpecialtyId}
+                      onChange={(e) => setBookSpecialtyId(e.target.value)}
+                    >
+                      <option value="">-- Chọn chuyên khoa --</option>
+                      {bookSpecialties.map((s) => (
+                        <option key={s.id} value={String(s.id)}>
+                          {s.name}
+                        </option>
+                      ))}
+                    </Form.Select>
+                  </Form.Group>
+                </Col>
+
+                <Col md={6}>
+                  <Form.Group>
+                    <Form.Label>Bác sĩ (tùy chọn)</Form.Label>
+                    <Form.Select
+                      value={bookDoctorId}
+                      onChange={(e) => setBookDoctorId(e.target.value)}
+                      disabled={!bookSpecialtyId}
+                    >
+                      <option value="">-- Chọn bác sĩ --</option>
+                      {bookDoctors.map((d) => (
+                        <option key={d.id} value={String(d.id)}>
+                          {d.fullName}
+                        </option>
+                      ))}
+                    </Form.Select>
+                  </Form.Group>
+                </Col>
+
+                <Col md={6}>
+                  <Form.Group>
+                    <Form.Label>Ngày khám <span className="text-danger">*</span></Form.Label>
+                    <Form.Control
+                      type="date"
+                      value={bookDate}
+                      min={toISODateInput(new Date())}
+                      max={toISODateInput(new Date())}
+                      onChange={(e) => {
+                        const selectedDate = e.target.value;
+                        const today = toISODateInput(new Date());
+                        if (selectedDate !== today) {
+                          setError("Chỉ có thể đặt lịch cho ngày hôm nay");
+                          setBookDate(today);
+                        } else {
+                          setBookDate(selectedDate);
+                          setBookShiftId(null);
+                          setError("");
+                        }
+                      }}
+                      readOnly
+                      style={{ backgroundColor: "#e9ecef", cursor: "not-allowed" }}
+                    />
+                    <Form.Text className="text-muted">
+                      Chỉ có thể đặt lịch cho ngày hôm nay. Chỉ có thể đặt các ca sau thời gian hiện tại.
+                    </Form.Text>
+                  </Form.Group>
+                </Col>
+
+                <Col md={6}>
+                  <Form.Group>
+                    <Form.Label>Ca khám <span className="text-danger">*</span></Form.Label>
+                    {loadingBookShifts ? (
+                      <div>Đang tải ca khám...</div>
+                    ) : (
+                      <Form.Select
+                        value={bookShiftId || ""}
+                        onChange={(e) => setBookShiftId(Number(e.target.value) || null)}
+                        disabled={!bookDate || !bookSpecialtyId}
+                      >
+                        <option value="">-- Chọn ca khám --</option>
+                        {bookShifts.map((shift) => (
+                          <option key={shift.id} value={shift.id}>
+                            {shift.doctorName || "N/A"} - {shift.shift} ({shift.startTime} - {shift.endTime})
+                            {shift.availableSlotsCount !== undefined && shift.availableSlotsCount > 0
+                              ? ` - ${shift.availableSlotsCount} slot(s) available`
+                              : ""}
+                          </option>
+                        ))}
+                      </Form.Select>
+                    )}
+                  </Form.Group>
+                </Col>
+
+                <Col md={12}>
+                  <Form.Group>
+                    <Form.Label>Lý do khám (tùy chọn)</Form.Label>
+                    <Form.Control
+                      as="textarea"
+                      rows={2}
+                      value={bookReason}
+                      onChange={(e) => setBookReason(e.target.value)}
+                      placeholder="Nhập lý do khám..."
+                    />
+                  </Form.Group>
+                </Col>
+              </Row>
+
+              <hr />
+              <h6 className="mb-3">Thông tin bệnh nhân</h6>
+
+              <Row className="g-3">
+                <Col md={4}>
+                  <Form.Group>
+                    <Form.Label>Họ và tên <span className="text-danger">*</span></Form.Label>
+                    <Form.Control
+                      type="text"
+                      value={bookPatientName}
+                      onChange={(e) => setBookPatientName(e.target.value)}
+                      required
+                    />
+                  </Form.Group>
+                </Col>
+
+                <Col md={4}>
+                  <Form.Group>
+                    <Form.Label>Số điện thoại <span className="text-danger">*</span></Form.Label>
+                    <Form.Control
+                      type="tel"
+                      value={bookPatientPhone}
+                      onChange={(e) => setBookPatientPhone(e.target.value)}
+                      required
+                    />
+                  </Form.Group>
+                </Col>
+
+                <Col md={4}>
+                  <Form.Group>
+                    <Form.Label>Giới tính <span className="text-danger">*</span></Form.Label>
+                    <Form.Select
+                      value={bookPatientGender}
+                      onChange={(e) => setBookPatientGender(e.target.value)}
+                      required
+                    >
+                      <option value="">-- Chọn --</option>
+                      <option value="MALE">Nam</option>
+                      <option value="FEMALE">Nữ</option>
+                      <option value="OTHER">Khác</option>
+                    </Form.Select>
+                  </Form.Group>
+                </Col>
+
+                
+
+                <Col md={6}>
+                  <Form.Group>
+                    <Form.Label>Email <span className="text-danger">*</span></Form.Label>
+                    <Form.Control
+                      type="email"
+                      value={bookPatientEmail}
+                      onChange={(e) => setBookPatientEmail(e.target.value)}
+                      placeholder="email@example.com"
+                      required
+                    />
+                  </Form.Group>
+                </Col>
+
+                <Col md={6}>
+                  <Form.Group>
+                    <Form.Label>Ngày sinh <span className="text-danger">*</span></Form.Label>
+                    <Form.Control
+                      type="date"
+                      value={bookPatientDob}
+                      max={(() => {
+                        const yesterday = new Date();
+                        yesterday.setDate(yesterday.getDate() - 1);
+                        return toISODateInput(yesterday);
+                      })()}
+                      onChange={(e) => {
+                        const selectedDate = new Date(e.target.value);
+                        const today = new Date();
+                        today.setHours(0, 0, 0, 0);
+                        selectedDate.setHours(0, 0, 0, 0);
+                        if (selectedDate >= today) {
+                          setError("Ngày sinh phải trước ngày hôm nay");
+                          return;
+                        }
+                        setError("");
+                        setBookPatientDob(e.target.value);
+                      }}
+                      required
+                    />
+                  </Form.Group>
+                </Col>
+              </Row>
+          </>
+        </Modal.Body>
+        <Modal.Footer>
+          <Stack direction="horizontal" gap={2} className="ms-auto flex-wrap">
+            <Button
+              variant="outline-secondary"
+              size="md"
+              onClick={() => {
+                setShowBookModal(false);
+                setBookSpecialtyId("");
+                setBookDoctorId("");
+                setBookDate(toISODateInput(new Date()));
+                setBookShiftId(null);
+                setBookReason("");
+                setBookPatientName("");
+                setBookPatientGender("");
+                setBookPatientPhone("");
+                setBookPatientDob("");
+                setError("");
+              }}
+            >
+              Hủy
+            </Button>
+            <Button
+              variant="primary"
+              size="md"
+              onClick={handleBookAppointment}
+              disabled={
+                !bookSpecialtyId || 
+                !bookShiftId || 
+                !bookPatientName.trim() || 
+                !bookPatientGender || 
+                !bookPatientPhone.trim() || 
+                !bookPatientEmail.trim() || 
+                !bookPatientDob || 
+                submittingBooking
+              }
+            >
+              {submittingBooking ? "Đang đặt lịch..." : "Đặt lịch"}
             </Button>
           </Stack>
         </Modal.Footer>

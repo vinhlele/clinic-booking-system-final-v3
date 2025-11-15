@@ -12,6 +12,7 @@ import com.nano.clinicbooking.repository.SpecialtyRepository;
 import com.nano.clinicbooking.repository.appointment.AppointmentRepository;
 import com.nano.clinicbooking.repository.doctor.DoctorRepository;
 import com.nano.clinicbooking.repository.doctor.DoctorShiftRepository;
+import com.nano.clinicbooking.repository.grouphealth.GroupHealthAssignmentRepository;
 import com.nano.clinicbooking.repository.grouphealth.GroupHealthRequestRepository;
 import com.nano.clinicbooking.utils.ExcelParser;
 import lombok.RequiredArgsConstructor;
@@ -34,14 +35,17 @@ public class GroupHealthAnalysisServiceImpl implements GroupHealthAnalysisServic
     private final DoctorRepository doctorRepository;
     private final DoctorShiftRepository doctorShiftRepository;
     private final AppointmentRepository appointmentRepository;
+    private final GroupHealthAssignmentRepository groupHealthAssignmentRepository;
+
 
     @Override
     public GroupHealthAnalysisResponse analyze(Long requestId) throws IOException {
         GroupHealthRequest request = groupHealthRequestRepository.findById(requestId)
                 .orElseThrow(() -> new IllegalArgumentException("Request not found"));
 
-        // ✅ 1. Đọc Excel
-        Path excelPath = Paths.get(request.getExcelFilePath());
+        // ✅ 1. Đọc Excel - sử dụng absolute path
+        String rootPath = System.getProperty("user.dir");
+        Path excelPath = Paths.get(rootPath, request.getExcelFilePath());
         List<GroupHealthMemberInfo> members = ExcelParser.parseMembers(excelPath.toString());
 
         // ✅ 2. Xác định chuyên khoa
@@ -114,6 +118,7 @@ public class GroupHealthAnalysisServiceImpl implements GroupHealthAnalysisServic
         return GroupHealthAnalysisResponse.builder()
                 .requestId(request.getId())
                 .groupName(request.getGroupName())
+                .phoneNumber(request.getPhoneNumber())
                 .departments(request.getDepartments())
                 .preferredDate(request.getPreferredDate())
                 .totalMembers(members.size())
