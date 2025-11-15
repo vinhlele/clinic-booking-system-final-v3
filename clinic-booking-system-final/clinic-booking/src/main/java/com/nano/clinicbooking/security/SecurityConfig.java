@@ -85,12 +85,10 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/payment/vnpay-return").permitAll()
                         // Cho phép FE hiển thị ảnh công khai
                         .requestMatchers(HttpMethod.GET, "/images/**").permitAll()
-                        //  Chỉ dang nhap được phép post
-                        .requestMatchers(HttpMethod.POST,   "/images/**").authenticated()
-                        //  Chỉ dang nhap  được phép put
-                        .requestMatchers(HttpMethod.PUT,    "/images/**").authenticated()
-                        //  Chỉ dang nhap được phép delete
-                        .requestMatchers(HttpMethod.DELETE, "/images/**").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/images/**").permitAll()
+                        .requestMatchers(HttpMethod.PUT, "/images/**").permitAll()
+                        .requestMatchers(HttpMethod.DELETE, "/images/**").permitAll()
+                        .requestMatchers("/error/**").permitAll()
                         //  Các request khác yêu cầu JWT hợp lệ
                         //  Cho phép toàn bộ RSS dang nhao moi tao duoc
                         .requestMatchers("/rss-sources/**").authenticated()
