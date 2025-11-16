@@ -180,6 +180,19 @@ export default function AdminEvents() {
       setError("Vui lòng nhập thời gian bắt đầu và kết thúc hợp lệ.");
       return;
     }
+    
+    // Validate thời gian bắt đầu phải sau hôm nay (không được là hôm nay hoặc quá khứ)
+    const startDate = new Date(form.startDateLocal);
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const startDateOnly = new Date(startDate);
+    startDateOnly.setHours(0, 0, 0, 0);
+    
+    if (!editing && startDateOnly <= today) {
+      setError("Thời gian bắt đầu phải sau ngày hôm nay.");
+      return;
+    }
+    
     if (new Date(form.startDateLocal) > new Date(form.endDateLocal)) {
       setError("Thời gian kết thúc phải sau thời gian bắt đầu.");
       return;
@@ -367,7 +380,28 @@ export default function AdminEvents() {
                   <Form.Control
                     type="datetime-local"
                     value={form.startDateLocal}
-                    onChange={(e) => handleFormChange("startDateLocal", e.target.value)}
+                    min={(() => {
+                      const tomorrow = new Date();
+                      tomorrow.setDate(tomorrow.getDate() + 1);
+                      tomorrow.setHours(0, 0, 0, 0);
+                      return tomorrow.toISOString().slice(0, 16);
+                    })()}
+                    onChange={(e) => {
+                      const selectedDate = new Date(e.target.value);
+                      const today = new Date();
+                      today.setHours(0, 0, 0, 0);
+                      const selectedDateOnly = new Date(selectedDate);
+                      selectedDateOnly.setHours(0, 0, 0, 0);
+                      
+                      if (!editing && selectedDateOnly <= today) {
+                        setError("Thời gian bắt đầu phải sau ngày hôm nay.");
+                      } else if (form.endDateLocal && new Date(e.target.value) > new Date(form.endDateLocal)) {
+                        setError("Thời gian bắt đầu phải trước thời gian kết thúc.");
+                      } else {
+                        setError("");
+                      }
+                      handleFormChange("startDateLocal", e.target.value);
+                    }}
                     required
                   />
                 </Form.Group>
@@ -378,7 +412,20 @@ export default function AdminEvents() {
                   <Form.Control
                     type="datetime-local"
                     value={form.endDateLocal}
-                    onChange={(e) => handleFormChange("endDateLocal", e.target.value)}
+                    min={form.startDateLocal || (() => {
+                      const tomorrow = new Date();
+                      tomorrow.setDate(tomorrow.getDate() + 1);
+                      tomorrow.setHours(0, 0, 0, 0);
+                      return tomorrow.toISOString().slice(0, 16);
+                    })()}
+                    onChange={(e) => {
+                      if (form.startDateLocal && new Date(e.target.value) <= new Date(form.startDateLocal)) {
+                        setError("Thời gian kết thúc phải sau thời gian bắt đầu.");
+                      } else {
+                        setError("");
+                      }
+                      handleFormChange("endDateLocal", e.target.value);
+                    }}
                     required
                   />
                 </Form.Group>

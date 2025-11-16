@@ -45,6 +45,55 @@ function parseISO(value: string | undefined): Date | null {
   return new Date(y, m - 1, d);
 }
 
+// Helper function to check if a shift can be booked based on current time
+function isShiftBookable(shift: ShiftOption, targetDate: string): boolean {
+  const today = formatISO(new Date());
+  
+  // Nếu đặt ngày mai trở đi, cho phép đặt tất cả shifts
+  if (targetDate > today) {
+    return true;
+  }
+  
+  // Nếu đặt ngày hôm nay, chỉ cho đặt shift sau thời gian hiện tại
+  if (targetDate === today) {
+    const now = new Date();
+    const currentHour = now.getHours();
+    const currentMinute = now.getMinutes();
+    const currentTimeInMinutes = currentHour * 60 + currentMinute;
+    
+    // Lấy start time từ shift
+    const startTimeStr = shift.start;
+    
+    if (startTimeStr && startTimeStr !== "--:--") {
+      // Parse start time (format: "HH:mm")
+      const timeParts = startTimeStr.split(":");
+      if (timeParts.length >= 2) {
+        const shiftStartHour = parseInt(timeParts[0], 10);
+        const shiftStartMinute = parseInt(timeParts[1], 10);
+        const shiftStartTimeInMinutes = shiftStartHour * 60 + shiftStartMinute;
+        
+        // Chỉ cho đặt nếu shift start time > current time
+        return shiftStartTimeInMinutes > currentTimeInMinutes;
+      }
+    }
+    
+    // Fallback: dựa vào shift type nếu không có startTime
+    if (shift.name === "MORNING") {
+      // MORNING: 08:00 - 12:00, chỉ cho đặt nếu hiện tại < 08:00
+      return currentTimeInMinutes < 8 * 60; // 480 minutes
+    } else if (shift.name === "AFTERNOON") {
+      // AFTERNOON: 13:00 - 17:00, chỉ cho đặt nếu hiện tại < 13:00
+      return currentTimeInMinutes < 13 * 60; // 780 minutes
+    } else if (shift.name === "EVENING") {
+      // EVENING: 18:00 - 21:00, chỉ cho đặt nếu hiện tại < 18:00
+      return currentTimeInMinutes < 18 * 60; // 1080 minutes
+    }
+  }
+  
+  // Nếu đặt ngày quá khứ, không cho đặt
+  return false;
+}
+
 type ExtendedShift = DoctorShift & {
   availableSlots?: number;
 };
@@ -124,6 +173,8 @@ export default function Step2DateTime() {
   const { state, dispatch } = useAppt();
   const [loading, setLoading] = useState(false);
   const [shifts, setShifts] = useState<ShiftOption[]>([]);
+  // Lưu shift data gốc để lấy maxPatients
+  const [originalShifts, setOriginalShifts] = useState<DoctorShift[]>([]);
 
   const isOnline = state.appointmentType === "ONLINE";
 
@@ -155,7 +206,12 @@ export default function Step2DateTime() {
       try {
         const data = await fetchShiftsByDoctorAndDate(state.doctorId!, state.dateISO);
         if (!on) return;
-        setShifts(data.map(normalizeShift));
+        // Lưu shift data gốc để lấy maxPatients
+        setOriginalShifts(data);
+        const normalized = data.map(normalizeShift);
+        // Filter shifts based on current time (only allow shifts after current time for today)
+        const bookableShifts = normalized.filter((s) => isShiftBookable(s, state.dateISO!));
+        setShifts(bookableShifts);
       } catch (error) {
         if (on) setShifts([]);
         console.error("Failed to load shifts", error);
@@ -422,7 +478,8 @@ export default function Step2DateTime() {
                             <div className="appt-time-chip-group">
                               {items.map((slot) => {
                                 const active = state.shiftId === slot.id;
-                                const disabled = slot.availableSlots <= 0;
+                                const isBookable = isShiftBookable(slot, state.dateISO || "");
+                                const disabled = slot.availableSlots <= 0 || !isBookable;
                                 return (
                                   <button
                                     key={slot.id}
@@ -434,8 +491,11 @@ export default function Step2DateTime() {
                                       .filter(Boolean)
                                       .join(" ")}
                                     disabled={disabled}
+                                    title={!isBookable && state.dateISO === formatISO(new Date()) ? "Chỉ có thể đặt ca khám sau thời gian hiện tại" : ""}
                                     onClick={() => {
                                       if (disabled) return;
+                                      // Tìm shift gốc để lấy maxPatients
+                                      const originalShift = originalShifts.find(s => s.id === slot.id);
                                       dispatch({
                                         type: "SET_SHIFT",
                                         id: slot.id,
@@ -445,6 +505,7 @@ export default function Step2DateTime() {
                                         shiftName: slot.name,
                                         availableSlots: slot.availableSlots,
                                         totalSlots: slot.totalSlots,
+                                        maxPatients: originalShift?.maxPatients ?? undefined,
                                       });
                                     }}
                                   >

@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Alert, Spinner } from "react-bootstrap";
-import { Link } from "react-router-dom";
+import { Alert, Spinner, Button } from "react-bootstrap";
+import { Link, useSearchParams } from "react-router-dom";
 import { statusLabel, type UiStatus } from "../../components/appointment/AppointmentStatus";
-import { fetchMyUpcomingAppointments, type Appointment } from "../../api/appointment";
+import { fetchMyUpcomingAppointments, type Appointment, checkinAppointment } from "../../api/appointment";
+import { http } from "../../api/http";
 
 type GroupedAppointments = Record<UiStatus, Appointment[]>;
 type ChipTone = "blue" | "green" | "purple" | "red";
@@ -48,6 +49,9 @@ export default function PatientAppointments() {
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [processingPayment, setProcessingPayment] = useState<string | null>(null);
+  const [joiningMeeting, setJoiningMeeting] = useState<number | null>(null);
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const loadAppointments = useCallback(async () => {
     try {
@@ -70,6 +74,29 @@ export default function PatientAppointments() {
   useEffect(() => {
     void loadAppointments();
   }, [loadAppointments]);
+
+  // Xử lý thông báo thanh toán thất bại từ PaymentResult
+  useEffect(() => {
+    const paymentFailed = searchParams.get('paymentFailed');
+    const appointmentNo = searchParams.get('appointmentNo');
+    const paymentMessage = searchParams.get('message');
+
+    if (paymentFailed === 'true') {
+      const baseMessage = paymentMessage 
+        ? decodeURIComponent(paymentMessage)
+        : appointmentNo 
+          ? `Thanh toán thất bại cho lịch hẹn ${appointmentNo}.`
+          : 'Thanh toán thất bại.';
+      const fullMessage = `${baseMessage} Vui lòng nhấn nút "Thanh toán ngay" bên dưới để thanh toán lại.`;
+      setError(fullMessage);
+      
+      // Xóa query params sau khi hiển thị thông báo
+      searchParams.delete('paymentFailed');
+      searchParams.delete('appointmentNo');
+      searchParams.delete('message');
+      setSearchParams(searchParams, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
 
   const grouped: GroupedAppointments = useMemo(() => {
     return appointments.reduce<GroupedAppointments>((acc, item) => {
@@ -120,6 +147,53 @@ export default function PatientAppointments() {
     if (!value) return "—";
     if (value.length > 5) return value.slice(0, 5);
     return value;
+  };
+
+  const handlePayNow = async (appointmentNo: string) => {
+    try {
+      setProcessingPayment(appointmentNo);
+      const paymentRes = await http.get(`/payment/create`, {
+        params: {
+          appointmentNo: appointmentNo,
+        },
+      });
+
+      const paymentUrl = paymentRes.data?.paymentUrl;
+      if (!paymentUrl) {
+        throw new Error("Không nhận được URL thanh toán từ server");
+      }
+
+      // Redirect đến VNPay
+      window.location.href = paymentUrl;
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Không thể tạo link thanh toán. Vui lòng thử lại.";
+      setError(message);
+      setProcessingPayment(null);
+    }
+  };
+
+  const handleJoinMeeting = async (appointmentId: number, meetingUrl?: string) => {
+    if (!meetingUrl || !appointmentId) return;
+    
+    setJoiningMeeting(appointmentId);
+    setError(null);
+    try {
+      // Check-in appointment (chuyển status thành CHECKED_IN)
+      const res = await checkinAppointment(appointmentId);
+      if (res.ok) {
+        // Reload appointments để cập nhật status
+        await loadAppointments();
+        // Mở meeting URL trong cửa sổ mới
+        window.open(meetingUrl, '_blank', 'noopener,noreferrer');
+      } else {
+        setError(res.error || "Không thể tham gia cuộc họp. Vui lòng thử lại.");
+      }
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Không thể tham gia cuộc họp. Vui lòng thử lại.";
+      setError(message);
+    } finally {
+      setJoiningMeeting(null);
+    }
   };
 
   return (
@@ -207,7 +281,57 @@ export default function PatientAppointments() {
                           <span className="patient-appointment-label">Chuyên khoa</span>
                           <span className="patient-appointment-value">{item.specialtyName || "—"}</span>
                         </div>
+                        {/* Hiển thị join code và button cho appointment ONLINE */}
+                        {item.type === "ONLINE" && item.status === "CONFIRMED" && item.joinCode && (
+                          <div className="patient-appointment-field">
+                            <span className="patient-appointment-label">Mã tham gia</span>
+                            <span className="patient-appointment-value">
+                              <code style={{ background: '#f0f0f0', padding: '4px 8px', borderRadius: '4px' }}>
+                                {item.joinCode}
+                              </code>
+                            </span>
+                          </div>
+                        )}
                       </div>
+                      {/* Action buttons cho appointment ONLINE */}
+                      {item.type === "ONLINE" && (
+                        <div className="mt-3 d-flex gap-2">
+                          {item.status === "PENDING_CONFIRM" && item.appointmentNo && (
+                            <Button
+                              variant="primary"
+                              size="sm"
+                              onClick={() => handlePayNow(item.appointmentNo!)}
+                              disabled={processingPayment === item.appointmentNo}
+                            >
+                              {processingPayment === item.appointmentNo ? (
+                                <>
+                                  <Spinner animation="border" size="sm" className="me-2" />
+                                  Đang xử lý...
+                                </>
+                              ) : (
+                                "Thanh toán ngay"
+                              )}
+                            </Button>
+                          )}
+                          {item.status === "CONFIRMED" && item.meetingUrl && (
+                            <Button
+                              variant="success"
+                              size="sm"
+                              onClick={() => handleJoinMeeting(item.id, item.meetingUrl)}
+                              disabled={joiningMeeting === item.id}
+                            >
+                              {joiningMeeting === item.id ? (
+                                <>
+                                  <Spinner animation="border" size="sm" className="me-2" />
+                                  Đang xử lý...
+                                </>
+                              ) : (
+                                "Tham gia cuộc họp"
+                              )}
+                            </Button>
+                          )}
+                        </div>
+                      )}
                     </div>
                   ))}
                 </div>

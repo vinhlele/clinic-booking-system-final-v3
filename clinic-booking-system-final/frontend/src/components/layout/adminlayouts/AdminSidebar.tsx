@@ -19,6 +19,9 @@ const Icon = {
   voucher: (
     <svg width="18" height="18" viewBox="0 0 24 24"><path d="M22 7h-7l-2-2-2 2H4a2 2 0 00-2 2v3a2 2 0 002 2h7l2 2 2-2h5a2 2 0 002-2V9a2 2 0 00-2-2z" fill="currentColor"/></svg>
   ),
+  groupHealth: (
+    <svg width="18" height="18" viewBox="0 0 24 24"><path d="M16 11a3 3 0 100-6 3 3 0 000 6zM8 11a3 3 0 100-6 3 3 0 000 6zm0 2c-2.67 0-8 1.34-8 4v3h16v-3c0-2.66-5.33-4-8-4zm8 0c-.33 0-.68.02-1.03.06C16.83 14.13 18 15.35 18 17v3h6v-3c0-2.66-5.33-4-8-4z" fill="currentColor"/></svg>
+  ),
 };
 
 export default function AdminSidebar() {
@@ -51,10 +54,6 @@ export default function AdminSidebar() {
             <span className="icon">{Icon.tag}</span>
             Specialties
           </Nav.Link>
-          <Nav.Link as={NavLink} to="/admin/news" className="item">
-            <span className="icon">{Icon.news}</span>
-            News
-          </Nav.Link>
           <Nav.Link as={NavLink} to="/admin/events" className="item">
             <span className="icon">{Icon.event}</span>
             Event
@@ -62,6 +61,10 @@ export default function AdminSidebar() {
           <Nav.Link as={NavLink} to="/admin/vouchers" className="item">
             <span className="icon">{Icon.voucher}</span>
             Voucher
+          </Nav.Link>
+          <Nav.Link as={NavLink} to="/admin/group-health" className="item">
+            <span className="icon">{Icon.groupHealth}</span>
+            Group Health
           </Nav.Link>
         </Nav>
       </div>

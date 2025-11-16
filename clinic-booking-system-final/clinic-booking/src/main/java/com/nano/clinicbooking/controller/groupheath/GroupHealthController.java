@@ -36,7 +36,8 @@ public class GroupHealthController {
             @RequestParam String phoneNumber,
             @RequestParam List<Long> specialtyIds,
             @RequestParam(required = false) String preferredDate,
-            @RequestParam MultipartFile excelFile
+            @RequestParam MultipartFile excelFile,
+            @RequestAttribute(value = "userId", required = false) Long userId
     ) throws IOException {
 
         GroupHealthRequestUploadRequest request = new GroupHealthRequestUploadRequest();
@@ -45,6 +46,7 @@ public class GroupHealthController {
         request.setSpecialtyIds(specialtyIds);
         request.setPreferredDate(preferredDate != null ? LocalDate.parse(preferredDate) : null);
         request.setExcelFile(excelFile);
+        request.setCreatedByUserId(userId);
 
         GroupHealthRequestResponse response = groupHealthService.uploadGroupHealthRequest(request);
         return ResponseEntity.ok(response);

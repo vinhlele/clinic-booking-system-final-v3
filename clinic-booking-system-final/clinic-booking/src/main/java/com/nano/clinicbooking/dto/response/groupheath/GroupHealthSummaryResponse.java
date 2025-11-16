@@ -12,6 +12,7 @@ public class GroupHealthSummaryResponse {
     private Long id;
     private String groupName;
     private String phoneNumber;
+    private String departments;
     private LocalDate preferredDate;
     private String status;
     private LocalDateTime createdAt;

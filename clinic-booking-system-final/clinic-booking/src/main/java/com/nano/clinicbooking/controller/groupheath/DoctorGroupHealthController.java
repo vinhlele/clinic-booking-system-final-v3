@@ -2,6 +2,7 @@ package com.nano.clinicbooking.controller.groupheath;
 
 import com.nano.clinicbooking.dto.response.groupheath.DoctorGroupAssignmentView;
 import com.nano.clinicbooking.model.groupheath.GroupHealthRequest;
+import com.nano.clinicbooking.repository.grouphealth.GroupHealthAssignmentRepository;
 import com.nano.clinicbooking.repository.grouphealth.GroupHealthRequestRepository;
 import com.nano.clinicbooking.service.grouphealth.DoctorGroupHealthService;
 import lombok.RequiredArgsConstructor;
@@ -18,12 +19,13 @@ import java.time.LocalDate;
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/doctor/group-health")
+@RequestMapping("/doctor/group-health")
 @RequiredArgsConstructor
 public class DoctorGroupHealthController {
 
     private final DoctorGroupHealthService doctorGroupHealthService;
     private final GroupHealthRequestRepository groupHealthRequestRepository;
+    private final GroupHealthAssignmentRepository assignmentRepository;
 
     // 🔹 1) Doctor xem các nhóm được phân công trong ngày
     @GetMapping("/assignments")
@@ -46,7 +48,11 @@ public class DoctorGroupHealthController {
         GroupHealthRequest req = groupHealthRequestRepository.findById(requestId)
                 .orElseThrow(() -> new IllegalArgumentException("Request not found"));
 
-        Path baseDir = Paths.get(req.getExcelFilePath()).getParent();
+        // Sử dụng absolute path
+        String rootPath = System.getProperty("user.dir");
+        Path excelPath = Paths.get(rootPath, req.getExcelFilePath());
+        Path baseDir = excelPath.getParent();
+
         if (baseDir == null) {
             throw new IllegalStateException("Base directory not found for excelFilePath: " + req.getExcelFilePath());
         }
@@ -73,7 +79,10 @@ public class DoctorGroupHealthController {
         GroupHealthRequest req = groupHealthRequestRepository.findById(requestId)
                 .orElseThrow(() -> new IllegalArgumentException("Request not found"));
 
-        Path filePath = Paths.get(req.getExcelFilePath());
+        // Sử dụng absolute path
+        String rootPath = System.getProperty("user.dir");
+        Path filePath = Paths.get(rootPath, req.getExcelFilePath());
+        
         if (!Files.exists(filePath)) {
             throw new IllegalArgumentException("Original file not found: " + filePath);
         }
@@ -118,5 +127,14 @@ public class DoctorGroupHealthController {
         return ResponseEntity.ok("Uploaded whole-group result to: " + savedPath);
     }
 
+    @PostMapping("/requests/{requestId}/complete")
+    public ResponseEntity<String> markCompleted(
+            @PathVariable Long requestId,
+            @RequestParam Long doctorId,
+            @RequestParam(required = false) Integer partIndex
+    ) {
+        doctorGroupHealthService.markAssignmentCompleted(requestId, doctorId, partIndex);
+        return ResponseEntity.ok("Assignment marked as completed");
+    }
 
 }

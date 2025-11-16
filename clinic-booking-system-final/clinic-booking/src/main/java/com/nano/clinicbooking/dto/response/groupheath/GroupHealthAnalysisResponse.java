@@ -14,6 +14,7 @@ import java.util.List;
 public class    GroupHealthAnalysisResponse {
     private Long requestId;
     private String groupName;
+    private String phoneNumber;
     private String departments;
     private LocalDate preferredDate;
     private Integer totalMembers;

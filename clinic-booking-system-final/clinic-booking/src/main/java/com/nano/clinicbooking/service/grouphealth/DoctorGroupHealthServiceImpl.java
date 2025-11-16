@@ -49,6 +49,9 @@ public class DoctorGroupHealthServiceImpl implements DoctorGroupHealthService {
                         .shiftDate(a.getShift().getDate())
                         .shiftType(a.getShift().getShift().name())
                         .capacityAllocated(a.getCapacityAllocated())
+                        .partIndex(a.getPartIndex())
+                        .resultStatus(a.getResultStatus() != null ? a.getResultStatus().name() : "NONE")
+                        .isCompleted(a.getIsCompleted() != null ? a.getIsCompleted() : false)
                         .build())
                 .collect(Collectors.toList());
     }
@@ -96,10 +99,16 @@ public class DoctorGroupHealthServiceImpl implements DoctorGroupHealthService {
             // nhưng nên log để biết có vấn đề mapping
             log.warn("No assignments found for request {} and doctor {}", requestId, doctorId);
         } else {
+            // Kiểm tra xem assignment đã được đánh dấu hoàn tất chưa
+            for (GroupHealthAssignment a : doctorAssignments) {
+                if (Boolean.TRUE.equals(a.getIsCompleted())) {
+                    throw new IllegalStateException("Assignment đã được đánh dấu hoàn tất, không thể upload nữa");
+                }
+            }
+            
             for (GroupHealthAssignment a : doctorAssignments) {
                 a.setResultStatus(ResultStatus.UPLOADED);
-                // Nếu entity có field lưu path file thì set luôn, ví dụ:
-                // a.setResultFilePath(targetPath.toString());
+                a.setResultFilePath(targetPath.toString());
             }
             assignmentRepository.saveAll(doctorAssignments);
         }
@@ -126,7 +135,8 @@ public class DoctorGroupHealthServiceImpl implements DoctorGroupHealthService {
                 .orElseThrow(() -> new IllegalArgumentException("Request not found"));
 
         // 🔹 Lấy đường dẫn file gốc rồi chuẩn hoá thành absolute path
-        Path originalPath = Paths.get(req.getExcelFilePath()).toAbsolutePath();
+        String rootPath = System.getProperty("user.dir");
+        Path originalPath = Paths.get(rootPath, req.getExcelFilePath());
         Path baseDir = originalPath.getParent();
 
         // Fallback nếu excelFilePath null / lỗi
@@ -149,6 +159,30 @@ public class DoctorGroupHealthServiceImpl implements DoctorGroupHealthService {
             Files.copy(in, dest, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
         }
 
+        // 🔹 Cập nhật status và file path cho các assignments tương ứng
+        List<GroupHealthAssignment> assignments = assignmentRepository
+                .findByRequestIdAndDoctorIdAndPartIndex(requestId, doctorId, partIndex);
+
+        if (assignments.isEmpty()) {
+            log.warn("No assignments found for request {}, doctor {}, part {}", requestId, doctorId, partIndex);
+        } else {
+            // Kiểm tra xem assignment đã được đánh dấu hoàn tất chưa
+            for (GroupHealthAssignment assignment : assignments) {
+                if (Boolean.TRUE.equals(assignment.getIsCompleted())) {
+                    throw new IllegalStateException("Assignment đã được đánh dấu hoàn tất, không thể upload nữa");
+                }
+            }
+            
+            String resultFilePath = dest.toString();
+            for (GroupHealthAssignment assignment : assignments) {
+                assignment.setResultStatus(ResultStatus.UPLOADED);
+                assignment.setResultFilePath(resultFilePath);
+            }
+            assignmentRepository.saveAll(assignments);
+            log.info("✅ Updated {} assignments with UPLOADED status for request {}, doctor {}, part {}",
+                    assignments.size(), requestId, doctorId, partIndex);
+        }
+
         // TODO: nếu muốn đánh dấu trạng thái "DONE" cho assignment
         // có thể query GroupHealthAssignment rồi set status ở đây.
 
@@ -156,6 +190,43 @@ public class DoctorGroupHealthServiceImpl implements DoctorGroupHealthService {
                 doctorId, requestId, partIndex, dest);
 
         return dest.toString();
+    }
+
+    @Override
+    @Transactional
+    public void markAssignmentCompleted(Long requestId, Long doctorId, Integer partIndex) {
+        List<GroupHealthAssignment> assignments;
+        
+        if (partIndex != null) {
+            // Đánh dấu hoàn tất cho part cụ thể
+            assignments = assignmentRepository
+                    .findByRequestIdAndDoctorIdAndPartIndex(requestId, doctorId, partIndex);
+        } else {
+            // Đánh dấu hoàn tất cho tất cả assignments của doctor trong request này
+            assignments = assignmentRepository
+                    .findByRequestIdAndDoctorId(requestId, doctorId);
+        }
+
+        if (assignments.isEmpty()) {
+            throw new IllegalArgumentException("No assignments found for request " + requestId + 
+                    ", doctor " + doctorId + (partIndex != null ? ", part " + partIndex : ""));
+        }
+
+        // Kiểm tra xem đã upload file chưa
+        for (GroupHealthAssignment assignment : assignments) {
+            if (assignment.getResultStatus() == ResultStatus.NONE) {
+                throw new IllegalStateException("Chưa upload file kết quả, không thể đánh dấu hoàn tất");
+            }
+        }
+
+        // Đánh dấu isCompleted = true (không thay đổi status, vẫn giữ UPLOADED)
+        for (GroupHealthAssignment assignment : assignments) {
+            assignment.setIsCompleted(true);
+        }
+        assignmentRepository.saveAll(assignments);
+        
+        log.info("✅ Marked {} assignments as completed (isCompleted=true) for request {}, doctor {}, part {}",
+                assignments.size(), requestId, doctorId, partIndex);
     }
 
 }

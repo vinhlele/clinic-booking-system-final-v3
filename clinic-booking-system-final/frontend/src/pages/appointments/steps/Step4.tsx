@@ -1,32 +1,19 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, useEffect } from "react";
 import { Alert, Card, Col, Row, Spinner } from "react-bootstrap";
 import { useAppt } from "../../../contexts/AppointmentContext";
 import { bookAppointment, type Appointment } from "../../../api/appointment";
 import { http } from "../../../api/http";
+import { useAuth } from "../../../hooks/useAuth";
+import { useSearchParams } from "react-router-dom";
+import { fetchDoctorById } from "../../../api/doctor";
 
-type PaymentMethod = "VNPAY" | "MOMO" | "CREDIT";
+type PaymentMethod = "VNPAY";
 
-const PAYMENT_OPTIONS: Array<{
-  value: PaymentMethod;
-  label: string;
-  description: string;
-}> = [
-  {
-    value: "VNPAY",
-    label: "VNPay QR",
-    description: "Quét QR với ứng dụng ngân hàng hỗ trợ VNPay.",
-  },
-  {
-    value: "MOMO",
-    label: "Ví MoMo",
-    description: "Thanh toán nhanh qua ví điện tử MoMo.",
-  },
-  {
-    value: "CREDIT",
-    label: "Thẻ tín dụng/Ghi nợ",
-    description: "Visa, Mastercard, JCB, Napas hỗ trợ 3-D Secure.",
-  },
-];
+const VNPAY_OPTION = {
+  value: "VNPAY" as PaymentMethod,
+  label: "VNPay",
+  description: "Thanh toán qua VNPay - Hỗ trợ quét QR hoặc thanh toán trực tuyến qua ứng dụng ngân hàng.",
+};
 
 const formatCurrency = (value: number) =>
   value.toLocaleString("vi-VN", { style: "currency", currency: "VND" });
@@ -44,23 +31,79 @@ function formatDate(dateISO?: string) {
 
 export default function Step4Review() {
   const { state, dispatch } = useAppt();
+  const { user } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("VNPAY");
   const [paymentStatus, setPaymentStatus] = useState<"IDLE" | "PROCESSING" | "SUCCESS" | "FAILED">(
     "IDLE"
   );
   const [transactionCode, setTransactionCode] = useState<string | null>(null);
   const [confirmedAppointment, setConfirmedAppointment] = useState<Appointment | null>(null);
+  const [pendingAppointmentNo, setPendingAppointmentNo] = useState<string | null>(null);
+  const [consultationFee, setConsultationFee] = useState<number | null>(null);
+  const [loadingFee, setLoadingFee] = useState(false);
+
+  // Xử lý kết quả thanh toán từ PaymentResult
+  useEffect(() => {
+    const paymentSuccess = searchParams.get('paymentSuccess');
+    const paymentFailed = searchParams.get('paymentFailed');
+    const appointmentNo = searchParams.get('appointmentNo');
+    const paymentMessage = searchParams.get('message');
+
+    if (paymentSuccess === 'true') {
+      setMessage('Thanh toán thành công! Lịch hẹn của bạn đã được xác nhận.');
+      setPaymentStatus('SUCCESS');
+      if (appointmentNo) {
+        setTransactionCode(appointmentNo);
+      }
+      // Xóa query params sau khi xử lý
+      searchParams.delete('paymentSuccess');
+      searchParams.delete('appointmentNo');
+      setSearchParams(searchParams, { replace: true });
+    } else if (paymentFailed === 'true') {
+      setError(paymentMessage || 'Thanh toán thất bại. Vui lòng thử lại.');
+      setPaymentStatus('FAILED');
+      if (appointmentNo) {
+        setPendingAppointmentNo(appointmentNo);
+        setTransactionCode(appointmentNo);
+      }
+      // Xóa query params sau khi xử lý
+      searchParams.delete('paymentFailed');
+      searchParams.delete('appointmentNo');
+      searchParams.delete('message');
+      setSearchParams(searchParams, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
+
+  // Lấy consultationFee từ backend
+  useEffect(() => {
+    if (state.doctorId && state.appointmentType === "ONLINE") {
+      setLoadingFee(true);
+      fetchDoctorById(state.doctorId)
+        .then((doctor) => {
+          if (doctor.consultationFee) {
+            setConsultationFee(doctor.consultationFee);
+          } else {
+            setConsultationFee(200_000); // Default fallback
+          }
+        })
+        .catch((err) => {
+          console.error("Failed to fetch consultation fee:", err);
+          setConsultationFee(200_000); // Default fallback
+        })
+        .finally(() => {
+          setLoadingFee(false);
+        });
+    }
+  }, [state.doctorId, state.appointmentType]);
 
   const patientCount = state.patientSelections.length;
   const billedPatients = Math.max(1, patientCount);
-  const baseFeePerPatient = 200_000;
-  const onlineSurchargePerPatient = state.appointmentType === "ONLINE" ? 50_000 : 0;
-  const subtotal = baseFeePerPatient * billedPatients;
-  const surcharge = onlineSurchargePerPatient * billedPatients;
-  const totalAmount = subtotal + surcharge;
+  // Tính số tiền: consultationFee * số lượng hồ sơ bệnh nhân
+  const baseFeePerPatient = consultationFee ?? 200_000; // Fallback nếu chưa load được
+  const totalAmount = baseFeePerPatient * billedPatients;
 
   const shiftSummaryText =
     state.shiftLabel || state.shiftName || "Chưa chọn ca khám";
@@ -124,33 +167,37 @@ export default function Step4Review() {
     );
 
     try {
-      // 1. Tạo appointment
-      const res = await bookAppointment(
-        {
-          appointment: {
-            reason: appointmentReason,
-            type: appointmentType,
-          },
-          shiftId: state.shiftId ?? undefined,
-          patients: patientsPayload,
-        },
-        {
-          specialtyId: state.specialtyId,
-          doctorId: state.doctorId,
-        }
-      );
-
-      if (!res.ok || !res.data) {
-        throw new Error(res.error || "Đặt lịch thất bại");
+      const patientId = user?.id ? Number(user.id) : null;
+      if (!patientId) {
+        throw new Error("Không tìm thấy thông tin người dùng. Vui lòng đăng nhập lại.");
       }
 
-      const appointmentNo = res.data.appointmentNo;
-      if (!appointmentNo) {
-        throw new Error("Không nhận được mã lịch hẹn từ server");
-      }
-
-      // 2. Nếu là OFFLINE (ONSITE): không cần thanh toán, xác nhận luôn
+      // 1. Nếu là OFFLINE (ONSITE): tạo appointment trực tiếp, không cần thanh toán
       if (appointmentType === "OFFLINE" || state.appointmentType === "ONSITE") {
+        const res = await bookAppointment(
+          {
+            appointment: {
+              reason: appointmentReason,
+              type: appointmentType,
+            },
+            shiftId: state.shiftId ?? undefined,
+            patients: patientsPayload,
+          },
+          {
+            specialtyId: state.specialtyId,
+            doctorId: state.doctorId,
+          }
+        );
+
+        if (!res.ok || !res.data) {
+          throw new Error(res.error || "Đặt lịch thất bại");
+        }
+
+        const appointmentNo = res.data.appointmentNo;
+        if (!appointmentNo) {
+          throw new Error("Không nhận được mã lịch hẹn từ server");
+        }
+
         setTransactionCode(appointmentNo);
         setConfirmedAppointment({ ...res.data, status: "CONFIRMED" });
         setMessage("Đặt lịch thành công! Lịch hẹn đã được xác nhận.");
@@ -159,11 +206,45 @@ export default function Step4Review() {
         return;
       }
 
-      // 3. Nếu là ONLINE: tạo payment URL và redirect đến VNPay
+      // 2. Nếu là ONLINE: tạo appointment với status PENDING_CONFIRMATION trước, sau đó tạo payment URL
       if (appointmentType === "ONLINE") {
         try {
+          let appointmentNo = pendingAppointmentNo;
+
+          // Nếu chưa có appointment (chưa thanh toán lần nào), tạo mới
+          if (!appointmentNo) {
+            const res = await bookAppointment(
+              {
+                appointment: {
+                  reason: appointmentReason,
+                  type: appointmentType,
+                },
+                shiftId: state.shiftId ?? undefined,
+                patients: patientsPayload,
+              },
+              {
+                specialtyId: state.specialtyId,
+                doctorId: state.doctorId,
+              }
+            );
+
+            if (!res.ok || !res.data) {
+              throw new Error(res.error || "Đặt lịch thất bại");
+            }
+
+            const newAppointmentNo = res.data.appointmentNo;
+            if (!newAppointmentNo) {
+              throw new Error("Không nhận được mã lịch hẹn từ server");
+            }
+            appointmentNo = newAppointmentNo;
+            setPendingAppointmentNo(newAppointmentNo);
+          }
+
+          // Tạo payment URL với appointmentNo (mới hoặc đã có)
           const paymentRes = await http.get(`/payment/create`, {
-            params: { appointmentNo },
+            params: {
+              appointmentNo: appointmentNo,
+            },
           });
 
           const paymentUrl = paymentRes.data?.paymentUrl;
@@ -172,9 +253,9 @@ export default function Step4Review() {
           }
 
           // Redirect đến VNPay
+          // Sau khi thanh toán, VNPay sẽ gọi callback về backend
+          // Backend sẽ update status thành CONFIRMED nếu thanh toán thành công
           window.location.href = paymentUrl;
-          // Note: Sau khi thanh toán, VNPay sẽ redirect về /payment-result
-          // và backend sẽ xử lý callback để cập nhật trạng thái appointment
         } catch (paymentErr: unknown) {
           const paymentMessage =
             paymentErr instanceof Error
@@ -182,6 +263,7 @@ export default function Step4Review() {
               : "Không thể tạo link thanh toán. Vui lòng thử lại.";
           setError(paymentMessage);
           setPaymentStatus("FAILED");
+          setSubmitting(false);
         }
       }
     } catch (err: unknown) {
@@ -294,73 +376,47 @@ export default function Step4Review() {
         {state.appointmentType === "ONLINE" ? (
           <Card className="p-3 mb-3">
             <h5 className="mb-3">Thanh toán</h5>
-            <div className="payment-method-grid mb-4">
-              {PAYMENT_OPTIONS.map((option) => (
-                <label
-                  key={option.value}
-                  htmlFor={`payment-${option.value}`}
-                  className={[
-                    "payment-method-card",
-                    paymentMethod === option.value ? "active" : "",
-                    paymentStatus === "SUCCESS" ? "completed" : "",
-                  ]
-                    .filter(Boolean)
-                    .join(" ")}
-                >
-                  <input
-                    id={`payment-${option.value}`}
-                    className="payment-method-card__input"
-                    type="radio"
-                    name="paymentMethod"
-                    value={option.value}
-                    checked={paymentMethod === option.value}
-                    onChange={() => {
-                      if (paymentStatus !== "SUCCESS") {
-                        setPaymentMethod(option.value);
-                      }
-                    }}
-                    disabled={paymentStatus === "SUCCESS"}
-                  />
-                  <span
-                    aria-hidden="true"
-                    className={[
-                      "payment-method-card__check",
-                      paymentMethod === option.value ? "checked" : "",
-                    ]
-                      .filter(Boolean)
-                      .join(" ")}
-                  />
-                  <div className="payment-method-card__body">
-                    <div className="payment-method-card__label">{option.label}</div>
-                    <div className="payment-method-card__desc">{option.description}</div>
-                  </div>
-                </label>
-              ))}
+            <div className="mb-4">
+              <div
+                className={[
+                  "payment-method-card",
+                  paymentStatus === "SUCCESS" ? "completed" : "",
+                ]
+                  .filter(Boolean)
+                  .join(" ")}
+                style={{ maxWidth: "500px" }}
+              >
+                <div className="payment-method-card__body" style={{ width: "100%" }}>
+                  <div className="payment-method-card__label">{VNPAY_OPTION.label}</div>
+                  <div className="payment-method-card__desc">{VNPAY_OPTION.description}</div>
+                </div>
+              </div>
             </div>
 
             <div className="payment-summary mb-3">
-              <div className="payment-summary__row">
-                <span>Phí khám cơ bản</span>
-                <span>{formatCurrency(baseFeePerPatient)} x {billedPatients}</span>
-              </div>
-              <div className="payment-summary__row">
-                <span>Phụ phí khám trực tuyến</span>
-                <span>{formatCurrency(onlineSurchargePerPatient)} x {billedPatients}</span>
-              </div>
-              <div className="payment-summary__row">
-                <span>Số bệnh nhân</span>
-                <span>{patientCount}</span>
-              </div>
-              <div className="payment-summary__total">
-                <span>Tổng thanh toán</span>
-                <span>{totalLabel}</span>
-              </div>
+              {loadingFee ? (
+                <div className="text-center py-3">
+                  <Spinner size="sm" className="me-2" />
+                  Đang tải thông tin phí khám...
+                </div>
+              ) : (
+                <>
+                  <div className="payment-summary__row">
+                    <span>Phí khám ({billedPatients} {billedPatients === 1 ? 'bệnh nhân' : 'bệnh nhân'})</span>
+                    <span>{formatCurrency(baseFeePerPatient)} x {billedPatients}</span>
+                  </div>
+                  <div className="payment-summary__total">
+                    <span>Tổng thanh toán</span>
+                    <span>{totalLabel}</span>
+                  </div>
+                </>
+              )}
             </div>
 
             {transactionCode && (
               <Alert variant="info" className="mb-3">
                 Mã giao dịch: <strong>{transactionCode}</strong> · Phương thức:{" "}
-                <strong>{PAYMENT_OPTIONS.find((opt) => opt.value === paymentMethod)?.label}</strong>
+                <strong>{VNPAY_OPTION.label}</strong>
               </Alert>
             )}
           </Card>

@@ -62,6 +62,8 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
 
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+
+                        .requestMatchers("/ws/**").permitAll()
                         //  Cho phép public các API đăng nhập / đăng ký
                         .requestMatchers("/auth/**").permitAll()
 
@@ -85,10 +87,12 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/payment/vnpay-return").permitAll()
                         // Cho phép FE hiển thị ảnh công khai
                         .requestMatchers(HttpMethod.GET, "/images/**").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/images/**").permitAll()
-                        .requestMatchers(HttpMethod.PUT, "/images/**").permitAll()
-                        .requestMatchers(HttpMethod.DELETE, "/images/**").permitAll()
-                        .requestMatchers("/error/**").permitAll()
+                        //  Chỉ dang nhap được phép post
+                        .requestMatchers(HttpMethod.POST,   "/images/**").authenticated()
+                        //  Chỉ dang nhap  được phép put
+                        .requestMatchers(HttpMethod.PUT,    "/images/**").authenticated()
+                        //  Chỉ dang nhap được phép delete
+                        .requestMatchers(HttpMethod.DELETE, "/images/**").authenticated()
                         //  Các request khác yêu cầu JWT hợp lệ
                         //  Cho phép toàn bộ RSS dang nhao moi tao duoc
                         .requestMatchers("/rss-sources/**").authenticated()
@@ -98,14 +102,19 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/rss-sources/news/**").authenticated()
 
                         // Cho phép tất cả roles xem events và vouchers
-                        .requestMatchers(HttpMethod.GET, "/events/**").authenticated()
-                        .requestMatchers(HttpMethod.GET, "/events/my").authenticated()
-                        .requestMatchers(HttpMethod.POST, "/events/{eventId}/register").authenticated()
-                        .requestMatchers(HttpMethod.GET, "/vouchers/all").authenticated()
-                        .requestMatchers(HttpMethod.GET, "/vouchers/my").authenticated()
-                        .requestMatchers(HttpMethod.GET, "/vouchers/{id}").authenticated()
-                        .requestMatchers(HttpMethod.GET, "/vouchers/user/{userId}").authenticated()
-                        .requestMatchers(HttpMethod.POST, "/vouchers/{id}/use").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/events/**").authenticated()                        .requestMatchers(HttpMethod.POST, "/events/**").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/vouchers/**").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/vouchers/**").authenticated()
+
+                        // Cho phép authenticated users truy cập group health endpoints
+                        .requestMatchers(HttpMethod.GET, "/group-health/**").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/group-health/**").authenticated()
+                        // Admin group health endpoints
+                        .requestMatchers(HttpMethod.GET, "/admin/group-health/**").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/admin/group-health/**").authenticated()
+                        // Doctor group health endpoints
+                        .requestMatchers(HttpMethod.GET, "/doctor/group-health/**").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/doctor/group-health/**").authenticated()
 
                         .anyRequest().authenticated()
                 )

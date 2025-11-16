@@ -1,21 +1,13 @@
 package com.nano.clinicbooking.controller.image;
 
-import com.nano.clinicbooking.dto.response.ImageResponse;
+import com.nano.clinicbooking.dto.request.ImageRequest;
 import com.nano.clinicbooking.model.Image;
 import com.nano.clinicbooking.service.image.ImageService;
-import jakarta.servlet.http.HttpServletRequest;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.multipart.MultipartFile;
 
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
 @RestController
-@RequestMapping("/api/images")
+@RequestMapping("/images")
 public class ImageController {
 
     private final ImageService imageService;
@@ -23,65 +15,65 @@ public class ImageController {
     public ImageController(ImageService imageService) {
         this.imageService = imageService;
     }
-
-    // =========================================================
-    //                      DOCTOR IMAGE
-    // =========================================================
-
-    @GetMapping("/doctors/{doctorId}")
-    public ResponseEntity<ImageResponse> getDoctorImage(@PathVariable Long doctorId) {
+    // GET doctor image
+    @GetMapping("/doctor/{doctorId}")
+    public ResponseEntity<Image> getDoctorImage(@PathVariable Long doctorId) {
         return ResponseEntity.ok(imageService.getDoctorImage(doctorId));
     }
 
-    @PostMapping(value = "/doctors/{doctorId}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ResponseEntity<ImageResponse> uploadDoctorImage(
+    // CREATE doctor
+    @PostMapping("/doctor/{doctorId}")
+    public ResponseEntity<Image> addDoctorImage(
             @PathVariable Long doctorId,
-            @RequestParam("file") MultipartFile file
-    ) {
-        return ResponseEntity.ok(imageService.saveDoctorImage(doctorId, file));
+            @RequestBody ImageRequest request) {
+
+        Image img = imageService.saveDoctorImage(doctorId, request.getImageUrl());
+        return ResponseEntity.ok(img);
     }
 
-    @PutMapping(value = "/doctors/{doctorId}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ResponseEntity<ImageResponse> updateDoctorImage(
+    // UPDATE doctor
+    @PutMapping("/doctor/{doctorId}")
+    public ResponseEntity<Image> updateDoctorImage(
             @PathVariable Long doctorId,
-            @RequestParam("file") MultipartFile file
-    ) {
-        return ResponseEntity.ok(imageService.updateDoctorImage(doctorId, file));
-    }
+            @RequestBody ImageRequest request) {
 
-    @DeleteMapping("/doctors/{doctorId}")
+        return ResponseEntity.ok(
+                imageService.updateDoctorImage(doctorId, request.getImageUrl())
+        );
+    }
+    // DELETE doctor
+    @DeleteMapping("/doctor/{doctorId}")
     public ResponseEntity<Void> deleteDoctorImage(@PathVariable Long doctorId) {
         imageService.deleteDoctorImage(doctorId);
         return ResponseEntity.noContent().build();
     }
 
-
-    // =========================================================
-    //                   SPECIALTY IMAGE
-    // =========================================================
-
-    @GetMapping("/specialties/{specialtyId}")
-    public ResponseEntity<ImageResponse> getSpecialtyImage(@PathVariable Long specialtyId) {
+    // GET specialty image
+    @GetMapping("/specialty/{specialtyId}")
+    public ResponseEntity<Image> getSpecialtyImage(@PathVariable Long specialtyId) {
         return ResponseEntity.ok(imageService.getSpecialtyImage(specialtyId));
     }
-
-    @PostMapping(value = "/specialties/{specialtyId}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ResponseEntity<ImageResponse> uploadSpecialtyImage(
+    // CREATE specialty
+    @PostMapping("/specialty/{specialtyId}")
+    public ResponseEntity<Image> addSpecialtyImage(
             @PathVariable Long specialtyId,
-            @RequestParam("file") MultipartFile file
-    ) {
-        return ResponseEntity.ok(imageService.saveSpecialtyImage(specialtyId, file));
-    }
+            @RequestBody ImageRequest request) {
 
-    @PutMapping(value = "/specialties/{specialtyId}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ResponseEntity<ImageResponse> updateSpecialtyImage(
+        Image img = imageService.saveSpecialtyImage(specialtyId, request.getImageUrl());
+        return ResponseEntity.ok(img);
+    }
+    // UPDATE specialty
+    @PutMapping("/specialty/{specialtyId}")
+    public ResponseEntity<Image> updateSpecialtyImage(
             @PathVariable Long specialtyId,
-            @RequestParam("file") MultipartFile file
-    ) {
-        return ResponseEntity.ok(imageService.updateSpecialtyImage(specialtyId, file));
-    }
+            @RequestBody ImageRequest request) {
 
-    @DeleteMapping("/specialties/{specialtyId}")
+        return ResponseEntity.ok(
+                imageService.updateSpecialtyImage(specialtyId, request.getImageUrl())
+        );
+    }
+    // DELETE specialty
+    @DeleteMapping("/specialty/{specialtyId}")
     public ResponseEntity<Void> deleteSpecialtyImage(@PathVariable Long specialtyId) {
         imageService.deleteSpecialtyImage(specialtyId);
         return ResponseEntity.noContent().build();

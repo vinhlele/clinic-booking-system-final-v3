@@ -9,6 +9,7 @@ public class GroupApprovalSummaryResponse {
     private Long requestId;
     private String status;
     private String groupName;
+    private String phoneNumber;
     private String departments;
     private LocalDate preferredDate;
     private List<GroupAssignmentView> assignments;

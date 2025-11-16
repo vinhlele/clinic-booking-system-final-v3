@@ -75,11 +75,13 @@ export default function Step3Patients() {
     return today.toISOString().split('T')[0];
   }, []);
 
-  const shiftSlots = state.shiftAvailableSlots ?? state.shiftTotalSlots ?? 4;
-  const maxSelectable = Math.max(1, Math.min(4, shiftSlots || 1));
+  // maxPatients: số hồ sơ bệnh nhân tối đa mà bác sĩ đã đăng ký cho shift này
+  // availableSlots: số slot còn trống (dùng để hiển thị ở Step 2)
+  const maxPatients = state.shiftMaxPatients ?? 4; // Default 4 nếu không có
+  const maxSelectable = Math.max(1, maxPatients);
   const selected = state.patientSelections;
   const selectedCount = selected.length;
-  const remainingSlots = Math.max(0, maxSelectable - selectedCount);
+  const remainingPatients = Math.max(0, maxSelectable - selectedCount);
 
   // Load form data from localStorage on mount
   useEffect(() => {
@@ -231,6 +233,15 @@ export default function Step3Patients() {
       setFormError("Vui lòng chọn ngày sinh.");
       return;
     }
+    // Validate ngày sinh phải trước hôm nay
+    const dobDate = new Date(manualForm.dob);
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    dobDate.setHours(0, 0, 0, 0);
+    if (dobDate >= today) {
+      setFormError("Ngày sinh phải trước ngày hôm nay.");
+      return;
+    }
 
     const newSelection: PatientSelection = {
       patientInfoId: null,
@@ -329,9 +340,9 @@ export default function Step3Patients() {
                 </div>
               </div>
               <div className="booking-info__footnote mt-3">
-                {remainingSlots > 0
-                  ? `Còn ${remainingSlots} chỗ trống trong ca khám này.`
-                  : "Ca khám đã đầy với số bệnh nhân hiện tại."}
+                {remainingPatients > 0
+                  ? `Có thể thêm ${remainingPatients} hồ sơ bệnh nhân nữa (tối đa ${maxSelectable} hồ sơ).`
+                  : `Đã đạt tối đa ${maxSelectable} hồ sơ bệnh nhân cho ca khám này.`}
               </div>
             </Card.Body>
           </Card>
@@ -474,8 +485,23 @@ export default function Step3Patients() {
               <Form.Control
                 type="date"
                 value={manualForm.dob}
-                onChange={(e) => handleManualInputChange("dob", e.target.value)}
-                max={todayDate}
+                onChange={(e) => {
+                  const selectedDate = new Date(e.target.value);
+                  const today = new Date();
+                  today.setHours(0, 0, 0, 0);
+                  selectedDate.setHours(0, 0, 0, 0);
+                  if (selectedDate >= today) {
+                    setFormError("Ngày sinh phải trước ngày hôm nay.");
+                    return;
+                  }
+                  setFormError("");
+                  handleManualInputChange("dob", e.target.value);
+                }}
+                max={(() => {
+                  const yesterday = new Date();
+                  yesterday.setDate(yesterday.getDate() - 1);
+                  return yesterday.toISOString().split('T')[0];
+                })()}
               />
             </Col>
             <Col md={4}>
