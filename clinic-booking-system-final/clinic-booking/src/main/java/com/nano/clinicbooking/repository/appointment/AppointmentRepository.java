@@ -18,7 +18,7 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
 
     int countByShiftIdAndStatusIn(Long shiftId, Collection<AppointmentStatus> statuses);
 
-    @EntityGraph(attributePaths = {"patient","doctor","specialty","shift","shift.doctor"})
+    @EntityGraph(attributePaths = {"patient","doctor","specialty","shift","shift.doctor","patientInfos"})
     Optional<Appointment> findWithAllById(Long id);
 
     @EntityGraph(attributePaths = {"patient","doctor","specialty","shift"})
@@ -29,16 +29,20 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
 
     List<Appointment> findByShiftIdAndStatus(Long shiftId, AppointmentStatus status);
 
+    @EntityGraph(attributePaths = {"patient","doctor","specialty","shift","patientInfos"})
     List<Appointment> findByPatientIdAndStatusIn(Long patientId, List<AppointmentStatus> statuses);
 
     List<Appointment> findByShiftIdAndStatusIn(Long shiftId, List<AppointmentStatus> statuses);
 
     int countByShiftIdAndStatusIn(Long shiftId, List<AppointmentStatus> statuses);
 
+    @EntityGraph(attributePaths = {"patient","doctor","specialty","shift","patientInfos"})
     List<Appointment> findByAppointmentDate(LocalDate date);
 
+    @EntityGraph(attributePaths = {"patient","doctor","specialty","shift","patientInfos"})
     List<Appointment> findByDoctorIdAndAppointmentDate(Long doctorId, LocalDate date);
 
+    @EntityGraph(attributePaths = {"patient","doctor","specialty","shift","patientInfos"})
     List<Appointment> findByStatusAndAppointmentDate(AppointmentStatus status, LocalDate date);
 
     List<Appointment> findAllByAppointmentDateAndStatus(LocalDate date, AppointmentStatus status);
@@ -49,6 +53,7 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
 
     long countByPatientIdAndStatus(Long patientId, AppointmentStatus status);
 
+    @EntityGraph(attributePaths = {"patient","doctor","specialty","shift","patientInfos","slot"})
     Optional<Appointment> findByAppointmentNo(String appointmentNo);
 
 }

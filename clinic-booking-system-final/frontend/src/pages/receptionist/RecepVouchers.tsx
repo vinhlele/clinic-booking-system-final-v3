@@ -3,7 +3,6 @@ import type { FormEvent } from "react";
 import {
   Alert,
   Badge,
-  Button,
   Card,
   Col,
   Form,
@@ -12,6 +11,7 @@ import {
   Spinner,
   Table,
 } from "react-bootstrap";
+import Button from "../../components/common/Button";
 import {
   fetchUserVouchersForReception,
   searchUsersForReception,
@@ -106,20 +106,20 @@ export default function RecepVouchers() {
     setUsingVoucherId(owner.id);
     setError("");
     setSuccessMessage("");
-    if (!owner.userId) {
-      setError("Không xác định được người dùng của voucher.");
+    if (!selectedUser) {
+      setError("Không xác định được người dùng. Vui lòng chọn người dùng trước.");
       setUsingVoucherId(null);
       return;
     }
     try {
-      const updated = await useVoucherForUserReception(userVoucherId, owner.userId);
+      const updated = await useVoucherForUserReception(userVoucherId, selectedUser.id);
       setVouchers((prev) =>
         prev.map((item) =>
           item.id === owner.id ? { ...item, used: updated.used } : item
         )
       );
       setSuccessMessage(
-        `Đã đánh dấu voucher ${updated.voucherCode} của ${updated.userFullName || "người dùng"} là đã sử dụng.`
+        `Đã đánh dấu voucher ${updated.voucherCode} của ${updated.userFullName || selectedUser.fullName || "người dùng"} là đã sử dụng.`
       );
     } catch (err) {
       const message = err instanceof Error ? err.message : "Không thể áp dụng voucher.";
@@ -131,7 +131,7 @@ export default function RecepVouchers() {
 
   return (
     <div className="page-section">
-      <div className="d-flex justify-content-between align-items-center mb-3">
+      <div className="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center mb-3 gap-2">
         <div>
           <h2 className="mb-1">Quản lý voucher</h2>
           <p className="text-muted mb-0">Tìm kiếm người dùng và xác nhận sử dụng voucher.</p>
@@ -151,7 +151,7 @@ export default function RecepVouchers() {
               </InputGroup>
             </Col>
             <Col xs={12} md={4} lg={3} className="d-flex justify-content-end">
-              <Button type="submit" variant="primary" disabled={searching}>
+              <Button type="submit" variant="primary" size="md" disabled={searching}>
                 {searching ? (
                   <>
                     <Spinner animation="border" size="sm" className="me-2" />
@@ -184,8 +184,8 @@ export default function RecepVouchers() {
             <thead>
               <tr>
                 <th>Họ và tên</th>
-                <th>Email</th>
-                <th>Số điện thoại</th>
+                <th className="d-none d-md-table-cell">Email</th>
+                <th className="d-none d-lg-table-cell">Số điện thoại</th>
                 <th style={{ width: 140 }}>Hành động</th>
               </tr>
             </thead>
@@ -195,12 +195,12 @@ export default function RecepVouchers() {
                 return (
                   <tr key={user.id} className={isSelected ? "table-primary" : undefined}>
                     <td>{user.fullName || `User #${user.id}`}</td>
-                    <td>{user.email || "—"}</td>
-                    <td>{user.phone || "—"}</td>
+                    <td className="d-none d-md-table-cell">{user.email || "—"}</td>
+                    <td className="d-none d-lg-table-cell">{user.phone || "—"}</td>
                     <td>
                       <Button
                         size="sm"
-                        variant={isSelected ? "success" : "outline-primary"}
+                        variant={isSelected ? "primary" : "outline-primary"}
                         onClick={() => void loadUserVouchers(user)}
                         disabled={loading && isSelected}
                       >
@@ -226,14 +226,16 @@ export default function RecepVouchers() {
 
       {selectedUser && (
         <Card className="shadow-sm border-0">
-          <Card.Header className="d-flex justify-content-between align-items-center">
+          <Card.Header className="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-2">
             <div>
               <h5 className="mb-1">Voucher của {selectedUser.fullName || `User #${selectedUser.id}`}</h5>
               <div className="text-muted small">
                 Email: {selectedUser.email || "—"} &middot; SĐT: {selectedUser.phone || "—"}
               </div>
             </div>
-            <Badge bg="info">Tổng: {vouchers.length}</Badge>
+            <div className="d-flex align-items-center gap-2 flex-wrap">
+              <Badge bg="info">Tổng: {vouchers.length}</Badge>
+            </div>
           </Card.Header>
           <Card.Body>
             {loading ? (
@@ -249,9 +251,9 @@ export default function RecepVouchers() {
                   <tr>
                     <th>Mã</th>
                     <th>Tên voucher</th>
-                    <th>Loại</th>
-                    <th>Nhận lúc</th>
-                    <th>Hạn sử dụng</th>
+                    <th className="d-none d-md-table-cell">Loại</th>
+                    <th className="d-none d-lg-table-cell">Nhận lúc</th>
+                    <th className="d-none d-lg-table-cell">Hạn sử dụng</th>
                     <th>Trạng thái</th>
                     <th style={{ width: 140 }}>Hành động</th>
                   </tr>
@@ -263,9 +265,9 @@ export default function RecepVouchers() {
                         <strong>{voucher.voucherCode}</strong>
                       </td>
                       <td>{voucher.voucherName || "Voucher ưu đãi"}</td>
-                      <td>{VoucherTypeLabel[voucher.type]}</td>
-                      <td>{formatDateTime(voucher.issuedAt)}</td>
-                      <td>{formatDateTime(voucher.expiryDate)}</td>
+                      <td className="d-none d-md-table-cell">{VoucherTypeLabel[voucher.type]}</td>
+                      <td className="d-none d-lg-table-cell">{formatDateTime(voucher.issuedAt)}</td>
+                      <td className="d-none d-lg-table-cell">{formatDateTime(voucher.expiryDate)}</td>
                       <td>
                         <Badge bg={voucher.used ? "secondary" : "success"}>
                           {voucher.used ? "Đã dùng" : "Chưa dùng"}

@@ -22,6 +22,8 @@ export type Appointment = {
   reason?: string;
   patients?: PatientInfo[];
   type?: "ONLINE" | "OFFLINE";
+  joinCode?: string;
+  meetingUrl?: string;
 };
 
 export type AppointmentQuery = {
@@ -141,6 +143,8 @@ export const normalizeAppointment = (raw: unknown): Appointment => {
     reason: pickString(record.reason),
     patients,
     type,
+    joinCode: pickString(record.joinCode),
+    meetingUrl: pickString(record.meetingUrl),
   };
 };
 
@@ -254,6 +258,32 @@ export async function cancelAppointment(id: number): Promise<ActionResponse> {
   }
 }
 
+export type WalkInAppointmentPayload = {
+  patientName: string;
+  patientPhone?: string;
+  patientEmail?: string;
+  patientGender?: string;
+  patientDob?: string;
+  reason?: string;
+  shiftId: number;
+};
+
+export async function bookWalkInAppointment(
+  payload: WalkInAppointmentPayload,
+  opts: { specialtyId: number; doctorId?: number | null }
+): Promise<ActionResponse<Appointment>> {
+  try {
+    const params = new URLSearchParams({ specialtyId: String(opts.specialtyId) });
+    if (opts.doctorId) params.append("doctorId", String(opts.doctorId));
+    const res = await http.post(`/appointments/create-walkin?${params.toString()}`, payload);
+    const data = extractData(res.data);
+    return { ok: true, data: normalizeAppointment(data) };
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : "Failed to book walk-in appointment";
+    return { ok: false, error: message };
+  }
+}
+
 export type BookAppointmentPatientPayload = {
   id?: number | null;
   fullName?: string;
@@ -299,6 +329,24 @@ export async function rescheduleAppointment(
     return { ok: true };
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : "Failed to reschedule";
+    return { ok: false, error: message };
+  }
+}
+
+export async function createFollowUpAppointment(
+  originalAppointmentId: number,
+  newShiftId: number
+): Promise<ActionResponse<Appointment>> {
+  try {
+    const params = new URLSearchParams({
+      originalAppointmentId: String(originalAppointmentId),
+      newShiftId: String(newShiftId),
+    });
+    const res = await http.post(`/appointments/create-followup?${params.toString()}`);
+    const data = extractData(res.data);
+    return { ok: true, data: normalizeAppointment(data) };
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : "Failed to create follow-up appointment";
     return { ok: false, error: message };
   }
 }
@@ -387,3 +435,4 @@ export function applyClientFilters(
   }
   return out;
 }
+

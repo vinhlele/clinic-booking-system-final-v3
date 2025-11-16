@@ -190,6 +190,12 @@
   font-size: 10px;
   opacity: 0.8;
 }
+.appt-default {
+  border-color: #00ddff;
+  background: #fff;
+  max-width: 300px;
+  margin-bottom: 2px;
+}
 
 /* Status tones — map theo các trạng thái UI dùng thường gặp */
 .appt-pending-confirm,

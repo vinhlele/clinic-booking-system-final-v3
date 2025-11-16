@@ -21,6 +21,7 @@ import PatientAppointments from '../pages/patient/PatientAppointments';
 import PatientHistory from '../pages/patient/PatientHistory';
 import PatientEvents from '../pages/patient/PatientEvents';
 import PatientVouchers from '../pages/patient/PatientVouchers';
+import GroupHealthRegistrationPage from '../pages/patient/GroupHealthRegistrationPage';
 
 //Trang bị lỗi
 import NotFound from '../components/errors/NotFound';
@@ -36,6 +37,8 @@ import AdminCreateUser from '../pages/admin/AdminCreateUser';
 import AdminDoctorShifts from '../pages/admin/AdminDoctorShifts';
 import AdminEvents from '../pages/admin/AdminEvents';
 import AdminVouchers from '../pages/admin/AdminVouchers';
+import AdminGroupHealth from '../pages/admin/AdminGroupHealth';
+import AdminGroupHealthAnalyze from '../pages/admin/AdminGroupHealthAnalyze';
 //Trang doctor
 import DoctorLayout from '../components/layout/doctorlayouts/DoctorLayout';
 import DoctorDashboard from '../pages/doctor/DoctorDashboard';
@@ -43,6 +46,7 @@ import DoctorShifts from '../pages/doctor/DoctorShifts';
 import CreateShift from '../pages/doctor/CreateShift';
 import DoctorAppointment from '../pages/doctor/DoctorAppointment';
 import AddPrescription from '../pages/doctor/AddPrescription';
+import DoctorGroupHealth from '../pages/doctor/DoctorGroupHealth';
 //Trang receptionist
 import RecepLayout from '../components/layout/receplayouts/RecepLayout';
 import RecepShift from '../pages/receptionist/RecepShift';
@@ -54,6 +58,8 @@ import Doctors from '../pages/guest/Doctors';
 import Services from '../pages/guest/Services';
 import AboutPage from '../pages/guest/About';
 import SpecialtyDetail from '../pages/guest/SpecialtyDetail';
+import PaymentResult from '../pages/payment/PaymentResult';
+import PaymentRedirect from '../pages/payment/PaymentRedirect';
 
 
 
@@ -74,6 +80,8 @@ export default function AppRoutes() {
         <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="/admin/register-admin" element={<RegisterAdmin />} />
         <Route path="/oauth2/callback" element={<OAuth2Callback />} />
+        <Route path="/payment-result" element={<PaymentResult />} />
+        <Route path="/payment-redirect" element={<PaymentRedirect />} />
       
         {/* Patient-only */}
         <Route element={<RequireAuth />}>
@@ -93,6 +101,7 @@ export default function AppRoutes() {
                 </AppointmentProvider>
               }
             />
+            <Route path="/group-health" element={<GroupHealthRegistrationPage />} />
           </Route>
         </Route>
       </Route>
@@ -116,6 +125,8 @@ export default function AppRoutes() {
             <Route path="/admin/shifts" element={<AdminDoctorShifts />} />
             <Route path="/admin/events" element={<AdminEvents />} />
             <Route path="/admin/vouchers" element={<AdminVouchers />} />
+            <Route path="/admin/group-health" element={<AdminGroupHealth />} />
+            <Route path="/admin/group-health/:id/analyze" element={<AdminGroupHealthAnalyze />} />
           </Route>
         </Route>
       </Route>
@@ -131,6 +142,7 @@ export default function AppRoutes() {
             <Route path="/doctor/appointments" element={<DoctorAppointment />} />
             <Route path="/doctor/appointment/:id/prescription" element={<AddPrescription />} />
             <Route path="/doctor/patients" element={<DoctorDashboard />} />
+            <Route path="/doctor/group-health" element={<DoctorGroupHealth />} />
           </Route>
         </Route>
       </Route>

@@ -30,6 +30,7 @@ type State = {
   shiftLabel?: string;
   shiftAvailableSlots?: number;
   shiftTotalSlots?: number;
+  shiftMaxPatients?: number; // Số hồ sơ bệnh nhân tối đa mà bác sĩ đã đăng ký
   patientSelections: PatientSelection[];
 };
 
@@ -68,6 +69,7 @@ type Action =
       shiftName?: ShiftName;
       availableSlots?: number;
       totalSlots?: number;
+      maxPatients?: number;
     }
   | { type: "SET_PATIENT_SELECTIONS"; value: PatientSelection[] }
   | { type: "RESET" };
@@ -120,6 +122,7 @@ function reducer(state: State, a: Action): State {
         shiftName: undefined,
         shiftAvailableSlots: undefined,
         shiftTotalSlots: undefined,
+        shiftMaxPatients: undefined,
         patientSelections: [],
       };
     case "SET_SPECIALTY_AND_DOCTOR":
@@ -159,6 +162,7 @@ function reducer(state: State, a: Action): State {
         shiftName: undefined,
         shiftAvailableSlots: undefined,
         shiftTotalSlots: undefined,
+        shiftMaxPatients: undefined,
         patientSelections: [],
       };
     case "SET_APPOINTMENT_TYPE":
@@ -172,6 +176,7 @@ function reducer(state: State, a: Action): State {
         shiftLabel: undefined,
         shiftAvailableSlots: undefined,
         shiftTotalSlots: undefined,
+        shiftMaxPatients: undefined,
         patientSelections: [],
       };
     case "SET_SHIFT":
@@ -184,6 +189,7 @@ function reducer(state: State, a: Action): State {
           (a.start && a.end ? `${a.start} - ${a.end}` : state.shiftLabel),
         shiftAvailableSlots: a.availableSlots,
         shiftTotalSlots: a.totalSlots,
+        shiftMaxPatients: a.maxPatients,
         patientSelections: [],
       };
     case "SET_PATIENT_SELECTIONS":

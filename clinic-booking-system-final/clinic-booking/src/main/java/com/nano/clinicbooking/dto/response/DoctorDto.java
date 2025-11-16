@@ -14,6 +14,7 @@ public class DoctorDto {
     private String degree;
     private String description;
     private String experience;
+    private Double consultationFee;
     private Long specialtyId;
     private String specialtyName;
 }

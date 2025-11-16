@@ -125,6 +125,32 @@ public class AppointmentService implements IAppointmentService {
         return onlineService.startOnlineConsultation(appointmentId);
     }
 
+    @Override
+    @Transactional
+    public Appointment createWalkInAppointment(com.nano.clinicbooking.dto.request.WalkInAppointmentRequest request, Long specialtyId, Long doctorId) {
+        var created = creationService.createWalkInAppointment(request, specialtyId, doctorId);
+        // Gửi email thông báo (nếu có email)
+        try {
+            var dto = queryService.getAppointmentById(created.getId());
+            appointmentAnnouncer.announceAppointment(dto);
+        } catch (Exception e) {
+            System.err.println("Email send failed: " + e.getMessage());
+        }
+        return created;
+    }
 
+    @Override
+    @Transactional
+    public Appointment createFollowUpAppointment(Long originalAppointmentId, Long newShiftId) {
+        var created = creationService.createFollowUpAppointment(originalAppointmentId, newShiftId);
+        // Gửi email thông báo
+        try {
+            var dto = queryService.getAppointmentById(created.getId());
+            appointmentAnnouncer.announceAppointment(dto);
+        } catch (Exception e) {
+            System.err.println("Email send failed: " + e.getMessage());
+        }
+        return created;
+    }
 
 }

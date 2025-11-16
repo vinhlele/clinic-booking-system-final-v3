@@ -91,6 +91,15 @@ export default function Step1Select() {
 
   return (
     <div className="appt-card p-4">
+      <div className="appt-bottom justify-content-end">
+        <button
+          className="btn-register"
+          onClick={() => navigate("/group-health")}
+        >
+          Đăng ký khám sức khỏe tập thể
+        </button>
+      </div>
+
       <Card className="appt-inner-card mb-4">
         <Card.Body className="d-flex flex-column flex-lg-row gap-3 align-items-lg-center">
           <div className="flex-grow-1 w-100">

@@ -2,12 +2,12 @@ import { useCallback, useEffect, useState } from "react";
 import {
   Alert,
   Badge,
-  Button,
   Card,
   Collapse,
   Spinner,
   Table,
 } from "react-bootstrap";
+import Button from "../../components/common/Button";
 import {
   confirmEventAttendance,
   fetchReceptionEvents,
@@ -87,12 +87,12 @@ export default function RecepEvents() {
 
   return (
     <div className="page-section">
-      <div className="d-flex justify-content-between align-items-center mb-3">
+      <div className="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center mb-3 gap-2">
         <div>
           <h2 className="mb-1">Quản lý sự kiện</h2>
           <p className="text-muted mb-0">Xác nhận người tham dự và cấp voucher cho khách hàng.</p>
         </div>
-        <Button variant="outline-primary" onClick={() => void loadEvents()} disabled={loading}>
+        <Button variant="outline-primary" size="md" onClick={() => void loadEvents()} disabled={loading}>
           Làm mới
         </Button>
       </div>
@@ -121,7 +121,7 @@ export default function RecepEvents() {
           return (
             <Card key={event.id} className="mb-3 shadow-sm border-0">
               <Card.Header
-                className="d-flex justify-content-between align-items-center"
+                className="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-2"
                 onClick={() => handleExpand(event.id)}
                 role="button"
               >
@@ -155,9 +155,9 @@ export default function RecepEvents() {
                         <thead>
                           <tr>
                             <th>Người dùng</th>
-                            <th>Email</th>
-                            <th>Số điện thoại</th>
-                            <th>Đăng ký lúc</th>
+                            <th className="d-none d-md-table-cell">Email</th>
+                            <th className="d-none d-lg-table-cell">Số điện thoại</th>
+                            <th className="d-none d-lg-table-cell">Đăng ký lúc</th>
                             <th>Trạng thái</th>
                             <th style={{ width: 130 }}>Hành động</th>
                           </tr>
@@ -166,9 +166,9 @@ export default function RecepEvents() {
                           {event.registrations.map((participant) => (
                             <tr key={participant.id}>
                               <td>{participant.userFullName || `#${participant.userId}`}</td>
-                              <td>{participant.userEmail || "—"}</td>
-                              <td>{participant.userPhone || "—"}</td>
-                              <td>{formatDateTime(participant.registeredAt)}</td>
+                              <td className="d-none d-md-table-cell">{participant.userEmail || "—"}</td>
+                              <td className="d-none d-lg-table-cell">{participant.userPhone || "—"}</td>
+                              <td className="d-none d-lg-table-cell">{formatDateTime(participant.registeredAt)}</td>
                               <td>
                                 <Badge
                                   bg={participant.status === "CONFIRMED" ? "success" : "secondary"}

@@ -13,4 +13,5 @@ public class GroupHealthRequestUploadRequest {
     private List<Long> specialtyIds; // ID chuyên khoa chọn
     private LocalDate preferredDate;
     private MultipartFile excelFile; // file danh sách khám
+    private Long createdByUserId; // ID người tạo (lấy từ token)
 }

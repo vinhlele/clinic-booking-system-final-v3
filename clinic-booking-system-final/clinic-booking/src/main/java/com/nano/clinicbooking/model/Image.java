@@ -17,7 +17,6 @@ public class Image {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "image_url", length = 5000)
     private String imageUrl;   // Đường dẫn ảnh
 
     // Ảnh của chuyên khoa (nếu có)

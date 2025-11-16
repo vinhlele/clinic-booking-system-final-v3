@@ -19,4 +19,11 @@ public class GroupAssignmentView {
     private String shiftType;
     private Integer capacityAllocated; // luôn = 1 cho group health
     private String note;
+    private String resultStatus; // NONE, UPLOADED, APPROVED, REJECTED
+
+    // 🆕 nhóm/part mà assignment này thuộc về
+    private Integer partIndex;
+    
+    // Bác sĩ đã đánh dấu hoàn tất (không thể upload nữa)
+    private Boolean isCompleted;
 }

@@ -13,4 +13,25 @@ export default defineConfig({
       },
     },
   },
+  optimizeDeps: {
+    include: ['sockjs-client', 'stompjs'],
+    esbuildOptions: {
+      define: {
+        global: 'globalThis',
+      },
+    },
+  },
+  define: {
+    global: 'globalThis',
+    'process.env': '{}',
+  },
+  build: {
+    commonjsOptions: {
+      transformMixedEsModules: true,
+      include: [/sockjs-client/, /stompjs/],
+    },
+  },
+  resolve: {
+    dedupe: ['sockjs-client'],
+  },
 });

@@ -609,6 +609,14 @@
   border-top: 1px solid #e6e8ee;
   background: #f9f9f9;
 }
+.btn-register {
+  border-radius: 44px;
+  padding: 10px 24px;
+  border: none;
+  background: #06aed4;
+  color: #fff;
+  font-weight: 600;
+}
 .btn-back {
   border-radius: 44px;
   padding: 10px 20px;

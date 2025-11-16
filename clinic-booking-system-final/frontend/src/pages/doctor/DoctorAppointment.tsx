@@ -21,6 +21,7 @@ import {
   fetchDetail,
   startAppointment as apiStartAppointment,
   completeAppointment as apiCompleteAppointment,
+  createFollowUpAppointment,
 } from "../../api/appointment";
 import { getPrescriptionsByAppointment, type Prescription as PrescriptionType } from "../../api/prescription";
 
@@ -51,6 +52,13 @@ export default function DoctorAppointment() {
   const [viewItem, setViewItem] = useState<Appointment | null>(null);
   const [addedPrescription, setAddedPrescription] = useState<boolean>(false);
   const [prescriptions, setPrescriptions] = useState<PrescriptionType[]>([]);
+  
+  // Follow-up appointment modal
+  const [showFollowUpModal, setShowFollowUpModal] = useState<boolean>(false);
+  const [followUpDate, setFollowUpDate] = useState<string>(() => toISODateInput(new Date()));
+  const [availableShifts, setAvailableShifts] = useState<DoctorShift[]>([]);
+  const [selectedShiftId, setSelectedShiftId] = useState<number | null>(null);
+  const [loadingShifts, setLoadingShifts] = useState<boolean>(false);
 
   // Paging (nếu muốn hiển thị nhiều trang, bạn có thể bật Paging bên dưới)
   const [page, setPage] = useState<number>(1);
@@ -146,33 +154,6 @@ export default function DoctorAppointment() {
   const paged = useMemo(() => paginate(filtered, page, pageSize), [filtered, page]);
 
   /* ---- Actions in modal ---- */
-  const startAppointment = async (id: number) => {
-    setLoading(true);
-    setError("");
-    try {
-      const res = await apiStartAppointment(id);
-      if (res.ok) {
-        await reloadAfterAction();
-        // Reload appointment để có status mới nhất
-        if (viewItem) {
-          const detailRes = await fetchDetail(id);
-          if (detailRes.ok && detailRes.data) {
-            setViewItem(detailRes.data);
-          }
-          setAddedPrescription(false); // Reset prescription flag
-        }
-      } else {
-        setError(res.error || "Failed to start appointment");
-      }
-    } catch (e: unknown) {
-      const message =
-        e instanceof Error ? e.message : "Failed to start appointment";
-      setError(message);
-    } finally {
-      setLoading(false);
-    }
-  };
-
   const openPrescriptionModal = (isEdit: boolean = false) => {
     if (!viewItem) return;
     // Navigate to AddPrescription page
@@ -212,6 +193,117 @@ export default function DoctorAppointment() {
       if (res.ok && res.data) {
         setAppointments(res.data);
       }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleJoinMeeting = async (appointmentId: number, meetingUrl?: string, currentStatus?: string) => {
+    if (!meetingUrl || !appointmentId) return;
+    
+    setLoading(true);
+    setError("");
+    try {
+      const normalizedStatus = currentStatus ? normStatus(currentStatus) : null;
+      
+      // Nếu đang là CHECKED_IN, start appointment (chuyển status thành IN_PROGRESS)
+      if (normalizedStatus === "CHECK_IN") {
+        const res = await apiStartAppointment(appointmentId);
+        if (res.ok) {
+          // Reload appointment để có status mới nhất
+          const detailRes = await fetchDetail(appointmentId);
+          if (detailRes.ok && detailRes.data) {
+            setViewItem(detailRes.data);
+            // Reset prescription flag khi start appointment mới
+            setAddedPrescription(false);
+          }
+          // Reload danh sách appointments
+          await reloadAfterAction();
+        } else {
+          setError(res.error || "Không thể bắt đầu cuộc hẹn. Vui lòng thử lại.");
+          setLoading(false);
+          return;
+        }
+      }
+      
+      // Mở meeting URL trong cửa sổ mới (cho cả CHECKED_IN và IN_PROGRESS)
+      window.open(meetingUrl, '_blank', 'noopener,noreferrer');
+    } catch (e: unknown) {
+      const message = e instanceof Error ? e.message : "Không thể tham gia cuộc họp. Vui lòng thử lại.";
+      setError(message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Load available shifts for follow-up appointment
+  const loadAvailableShiftsForFollowUp = async (targetDate: string) => {
+    if (!doctorId) return;
+    setLoadingShifts(true);
+    setError("");
+    try {
+      const shifts = await fetchShiftsByDoctorAndDate(doctorId, targetDate);
+      // Filter shifts that have available slots
+      const shiftsWithAvailableSlots = shifts.filter((s) => {
+        const rawSlots = Array.isArray(s.slots) ? s.slots : [];
+        const availableCount = rawSlots.filter((slot: any) => {
+          const status = (slot.status ?? slot.slotStatus ?? "").toUpperCase();
+          return status === "AVAILABLE" || status === "FREE";
+        }).length;
+        return availableCount > 0;
+      });
+      setAvailableShifts(shiftsWithAvailableSlots);
+    } catch (e: unknown) {
+      const message = e instanceof Error ? e.message : "Failed to load available shifts";
+      setError(message);
+      setAvailableShifts([]);
+    } finally {
+      setLoadingShifts(false);
+    }
+  };
+
+  // Open follow-up modal
+  const openFollowUpModal = () => {
+    if (!viewItem) return;
+    setShowFollowUpModal(true);
+    setFollowUpDate(toISODateInput(new Date()));
+    setSelectedShiftId(null);
+    loadAvailableShiftsForFollowUp(toISODateInput(new Date()));
+  };
+
+  // Handle follow-up date change
+  const handleFollowUpDateChange = (newDate: string) => {
+    setFollowUpDate(newDate);
+    setSelectedShiftId(null);
+    loadAvailableShiftsForFollowUp(newDate);
+  };
+
+  // Create follow-up appointment
+  const handleCreateFollowUp = async () => {
+    if (!viewItem || !selectedShiftId) {
+      setError("Vui lòng chọn ca khám");
+      return;
+    }
+
+    setLoading(true);
+    setError("");
+    try {
+      const res = await createFollowUpAppointment(viewItem.id, selectedShiftId);
+      if (res.ok) {
+        setShowFollowUpModal(false);
+        setViewItem(null);
+        await reloadAfterAction();
+        // Reload shifts for current date
+        if (doctorId) {
+          const list = await fetchShiftsByDoctorAndDate(doctorId, date);
+          setShifts(list || []);
+        }
+      } else {
+        setError(res.error || "Không thể tạo lịch tái khám");
+      }
+    } catch (e: unknown) {
+      const message = e instanceof Error ? e.message : "Không thể tạo lịch tái khám";
+      setError(message);
     } finally {
       setLoading(false);
     }
@@ -353,6 +445,19 @@ export default function DoctorAppointment() {
               </Detail>
               {viewItem.reason && <Detail label="Reason">{viewItem.reason}</Detail>}
               
+              {/* Hiển thị join code và meeting info cho appointment ONLINE */}
+              {viewItem.type === "ONLINE" && viewItem.status === "CONFIRMED" && (
+                <>
+                  {viewItem.joinCode && (
+                    <Detail label="Mã tham gia">
+                      <code style={{ background: '#f0f0f0', padding: '4px 8px', borderRadius: '4px' }}>
+                        {viewItem.joinCode}
+                      </code>
+                    </Detail>
+                  )}
+                </>
+              )}
+              
               {/* Display prescriptions if any */}
               {prescriptions.length > 0 && (
                 <div className="mt-3">
@@ -374,14 +479,23 @@ export default function DoctorAppointment() {
         </Modal.Body>
         <Modal.Footer>
           <Stack direction="horizontal" gap={2} className="ms-auto">
+            {/* Button Join Meeting cho appointment ONLINE: hiển thị khi CHECKED_IN hoặc IN_PROGRESS (chưa completed) */}
+            {viewItem && 
+             viewItem.type === "ONLINE" && 
+             viewItem.meetingUrl &&
+             (normStatus(viewItem.status) === "CHECK_IN" || normStatus(viewItem.status) === "IN_PROGRESS") && (
+              <Button
+                variant="success"
+                onClick={() => handleJoinMeeting(viewItem.id, viewItem.meetingUrl, viewItem.status)}
+                disabled={loading}
+              >
+                {loading ? "Đang xử lý..." : "Tham gia cuộc họp"}
+              </Button>
+            )}
+            
             {/* Only show actions if appointment is not completed */}
             {viewItem && normStatus(viewItem.status) !== "COMPLETED" && (
               <>
-                {/* CHECK_IN -> Start */}
-                {normStatus(viewItem.status) === "CHECK_IN" && (
-                  <Button onClick={() => startAppointment(viewItem.id)}>Start</Button>
-                )}
-
                 {/* IN_PROGRESS -> Add/Edit Prescription -> Complete */}
                 {normStatus(viewItem.status) === "IN_PROGRESS" && (
                   <>
@@ -412,11 +526,96 @@ export default function DoctorAppointment() {
               </>
             )}
             
-            {/* If completed, show info message or nothing */}
+            {/* If completed, show follow-up button */}
             {viewItem && normStatus(viewItem.status) === "COMPLETED" && (
-              <div className="text-muted">Appointment completed. View only.</div>
+              <Button
+                variant="primary"
+                onClick={openFollowUpModal}
+              >
+                Hẹn tái khám
+              </Button>
             )}
           </Stack>
+        </Modal.Footer>
+      </Modal>
+
+      {/* Follow-up Appointment Modal */}
+      <Modal show={showFollowUpModal} onHide={() => setShowFollowUpModal(false)} centered size="lg">
+        <Modal.Header closeButton>
+          <Modal.Title>Hẹn tái khám</Modal.Title>
+        </Modal.Header>
+        <Modal.Body>
+          {viewItem && (
+            <div>
+              <div className="mb-3">
+                <Form.Label>Thông tin bệnh nhân</Form.Label>
+                <div className="p-3 bg-light rounded">
+                  <div><strong>Bệnh nhân:</strong> {viewItem.patientName}</div>
+                  {viewItem.reason && <div><strong>Lý do:</strong> {viewItem.reason}</div>}
+                </div>
+              </div>
+
+              <div className="mb-3">
+                <Form.Label>Chọn ngày</Form.Label>
+                <Form.Control
+                  type="date"
+                  value={followUpDate}
+                  onChange={(e) => handleFollowUpDateChange(e.target.value)}
+                  min={toISODateInput(new Date())}
+                />
+              </div>
+
+              <div className="mb-3">
+                <Form.Label>Chọn ca khám</Form.Label>
+                {loadingShifts ? (
+                  <div className="text-center p-3">Đang tải...</div>
+                ) : availableShifts.length === 0 ? (
+                  <div className="text-muted p-3">Không có ca khám trống trong ngày này</div>
+                ) : (
+                  <div className="d-flex flex-wrap gap-2">
+                    {availableShifts.map((shift) => {
+                      const rawSlots = Array.isArray(shift.slots) ? shift.slots : [];
+                      const availableCount = rawSlots.filter((slot: any) => {
+                        const status = (slot.status ?? slot.slotStatus ?? "").toUpperCase();
+                        return status === "AVAILABLE" || status === "FREE";
+                      }).length;
+                      const shiftName = shift.shift || shift.shiftType || shift.name || "MORNING";
+                      const shiftLabel = shiftName === "MORNING" ? "Sáng" : shiftName === "AFTERNOON" ? "Chiều" : "Tối";
+                      const isSelected = selectedShiftId === shift.id;
+                      
+                      return (
+                        <Button
+                          key={shift.id}
+                          variant={isSelected ? "primary" : "outline-primary"}
+                          onClick={() => setSelectedShiftId(shift.id)}
+                          className="mb-2"
+                        >
+                          {shiftLabel} ({availableCount} slot trống)
+                          {shift.startTime && shift.endTime && (
+                            <div className="small">
+                              {shift.startTime.slice(0, 5)} - {shift.endTime.slice(0, 5)}
+                            </div>
+                          )}
+                        </Button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </Modal.Body>
+        <Modal.Footer>
+          <Button variant="secondary" onClick={() => setShowFollowUpModal(false)}>
+            Hủy
+          </Button>
+          <Button
+            variant="primary"
+            onClick={handleCreateFollowUp}
+            disabled={!selectedShiftId || loading}
+          >
+            {loading ? "Đang xử lý..." : "Tạo lịch tái khám"}
+          </Button>
         </Modal.Footer>
       </Modal>
 

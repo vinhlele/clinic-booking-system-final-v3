@@ -298,8 +298,8 @@ export default function PatientProfile() {
       const today = new Date();
       today.setHours(0, 0, 0, 0);
       dobDate.setHours(0, 0, 0, 0);
-      if (dobDate > today) {
-        setError("Ngày sinh không được lớn hơn ngày hiện tại.");
+      if (dobDate >= today) {
+        setError("Ngày sinh phải trước ngày hôm nay.");
         return;
       }
     }
@@ -535,8 +535,23 @@ export default function PatientProfile() {
               <Form.Control
                 type="date"
                 value={form.dob || ""}
-                max={todayISO}
-                onChange={handleChange("dob")}
+                max={(() => {
+                  const yesterday = new Date();
+                  yesterday.setDate(yesterday.getDate() - 1);
+                  return yesterday.toISOString().split('T')[0];
+                })()}
+                onChange={(e) => {
+                  const selectedDate = new Date(e.target.value);
+                  const today = new Date();
+                  today.setHours(0, 0, 0, 0);
+                  selectedDate.setHours(0, 0, 0, 0);
+                  if (selectedDate >= today) {
+                    setError("Ngày sinh phải trước ngày hôm nay.");
+                    return;
+                  }
+                  setError(null);
+                  handleChange("dob")(e);
+                }}
               />
             </Form.Group>
             <Form.Group controlId="patientPhone">

@@ -41,4 +41,35 @@ public class EmailServiceImpl implements EmailService {
             throw new RuntimeException("Gửi email thất bại: " + e.getMessage(), e);
         }
     }
+
+    @Override
+    public void sendToUserWithAttachment(User user,
+                                         String subject,
+                                         String content,
+                                         boolean isHtml,
+                                         java.io.File attachment) {
+        if (user == null || user.getEmail() == null) {
+            throw new IllegalArgumentException("Không có thông tin email người nhận");
+        }
+
+        try {
+            MimeMessage message = mailSender.createMimeMessage();
+            MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
+
+            helper.setFrom(defaultFrom);
+            helper.setTo(user.getEmail());
+            helper.setSubject(subject);
+            helper.setText(content, isHtml);
+
+            if (attachment != null && attachment.exists()) {
+                helper.addAttachment(attachment.getName(), attachment);
+            }
+
+            mailSender.send(message);
+            System.out.println("Đã gửi email (kèm file) tới: " + user.getEmail());
+
+        } catch (MessagingException | MailException e) {
+            throw new RuntimeException("Gửi email thất bại (kèm file): " + e.getMessage(), e);
+        }
+    }
 }

@@ -15,7 +15,7 @@ public class VnpayConfig {
 
     public static final String vnp_PayUrl = "https://sandbox.vnpayment.vn/paymentv2/vpcpay.html";
     public static final String vnp_ApiUrl = "https://sandbox.vnpayment.vn/merchant_webapi/api/transaction";
-    public static final String vnp_ReturnUrl = "https://subcallosal-otelia-cajolingly.ngrok-free.dev/payment/vnpay-return";
+    public static final String vnp_ReturnUrl = "http://localhost:8080/payment/vnpay-return";
     public static final String vnp_TmnCode = "95APQSOW";
     public static final String secretKey = "7B4QNIZI2EF4L139BOJB933N7YNXWV4H";
 
@@ -24,7 +24,7 @@ public class VnpayConfig {
 //    public static final String vnp_ReturnUrl = "https://clinic-api.onrender.com/payment/vnpay-return";
 //
     // 🌐 URL frontend React (nơi redirect người dùng)
-    public static final String FRONTEND_URL = "https://subcallosal-otelia-cajolingly.ngrok-free.dev";
+    public static final String FRONTEND_URL = "http://localhost:5173";
 
     public static String getIpAddress(HttpServletRequest request) {
         if (request == null) return "127.0.0.1";

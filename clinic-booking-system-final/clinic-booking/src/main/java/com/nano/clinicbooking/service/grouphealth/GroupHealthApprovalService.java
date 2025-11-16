@@ -13,4 +13,9 @@ public interface GroupHealthApprovalService {
     GroupApprovalSummaryResponse approveResultsAndSendToCustomer(Long requestId) throws Exception;
 
     List<GroupHealthSummaryResponse> getAllRequests(String status, int page, int size);
+
+    GroupApprovalSummaryResponse getRequestDetails(Long requestId);
+
+    GroupApprovalSummaryResponse approvePart(Long requestId, Integer partIndex, GroupApproveRequest requestBody);
+
 }
