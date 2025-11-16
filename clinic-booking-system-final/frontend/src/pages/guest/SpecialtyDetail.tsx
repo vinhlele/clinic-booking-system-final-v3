@@ -7,6 +7,7 @@ import type { Specialty } from '../../api/specialty';
 import FAQAccordion, { getFAQsBySpecialtyId } from '../../components/specialty/FAQAccordion';
 import DoctorsSection from '../../components/home/DoctorsSection';
 import { useAuth } from '../../hooks/useAuth';
+import { getDoctorImagePathWithFallback } from '../../utils/doctorImage';
 import '../../styles/specialty-detail.css';
 
 export default function SpecialtyDetail() {
@@ -307,7 +308,7 @@ export default function SpecialtyDetail() {
                 fullName: d.fullName,
                 degree: d.degree,
                 specialtyName: d.specialtyName || specialty.name,
-                avatarUrl: d.avatarUrl || d.imageUrl || d.photoUrl || d.profileImage,
+                avatarUrl: getDoctorImagePathWithFallback(d.fullName) || undefined,
                 email: d.email,
                 phoneNumber: d.phoneNumber,
                 description: d.description,

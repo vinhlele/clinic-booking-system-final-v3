@@ -63,3 +63,63 @@ export async function registerApi(payload: RegistrationInput): Promise<RegisterR
 export function registerAdminApi(payload: RegistrationInput) {
   return http.post('/admin/register-admin', payload);
 }
+
+// Forgot Password
+export type ForgotPasswordPayload = {
+  email: string;
+};
+
+export type ForgotPasswordResponse = {
+  message: string;
+  success: boolean;
+};
+
+export async function forgotPasswordApi(payload: ForgotPasswordPayload): Promise<ForgotPasswordResponse> {
+  const { data } = await http.post<ApiResponse<{ message: string }>>('/auth/forgot-password', payload);
+  return {
+    message: data.message || 'Email đã được gửi thành công',
+    success: true,
+  };
+}
+
+// Reset Password (dùng mật khẩu tạm từ email để đổi sang mật khẩu mới)
+export type ResetPasswordPayload = {
+  email: string;
+  temporaryPassword: string; // Mật khẩu random từ email
+  newPassword: string; // Mật khẩu mới patient muốn đặt
+  confirmPassword: string;
+};
+
+export type ResetPasswordResponse = {
+  message: string;
+  success: boolean;
+};
+
+export async function resetPasswordApi(payload: ResetPasswordPayload): Promise<ResetPasswordResponse> {
+  const { data } = await http.post<ApiResponse<{ message: string }>>('/auth/reset-password', payload);
+  return {
+    message: data.message || 'Đổi mật khẩu thành công',
+    success: true,
+  };
+}
+
+// Change Password (đổi mật khẩu khi đã đăng nhập)
+export type ChangePasswordPayload = {
+  email: string;
+  oldPassword: string; // Mật khẩu hiện tại
+  newPassword: string; // Mật khẩu mới patient muốn đặt
+  confirmPassword: string;
+};
+
+export type ChangePasswordResponse = {
+  message: string;
+  success: boolean;
+};
+
+export async function changePasswordApi(payload: ChangePasswordPayload): Promise<ChangePasswordResponse> {
+  const { data } = await http.post<ApiResponse<{ message: string }>>('/auth/change-password', payload);
+  return {
+    message: data.message || 'Đổi mật khẩu thành công',
+    success: true,
+  };
+}

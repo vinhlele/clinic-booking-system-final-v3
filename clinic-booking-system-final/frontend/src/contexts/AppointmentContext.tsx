@@ -35,7 +35,7 @@ type State = {
 
 type Action =
   | { type: "SET_STEP"; step: State["step"] }
-  | { type: "SET_SPECIALTY"; id: number | null; name?: string }
+  | { type: "SET_SPECIALTY"; id: number | null; name?: string; preserveDoctor?: boolean }
   | {
       type: "SET_DOCTOR";
       id: number | null;
@@ -45,6 +45,17 @@ type Action =
       avatarUrl?: string;
       description?: string;
       specialtyName?: string;
+    }
+  | {
+      type: "SET_SPECIALTY_AND_DOCTOR";
+      specialtyId: number | null;
+      specialtyName?: string;
+      doctorId: number | null;
+      doctorFullName?: string;
+      doctorDegree?: string;
+      doctorExperience?: string;
+      doctorAvatarUrl?: string;
+      doctorDescription?: string;
     }
   | { type: "SET_APPOINTMENT_TYPE"; value: AppointmentType }
   | { type: "SET_DATE"; value: string }
@@ -76,6 +87,22 @@ function reducer(state: State, a: Action): State {
     case "SET_STEP":
       return { ...state, step: a.step };
     case "SET_SPECIALTY":
+      // Nếu preserveDoctor = true, giữ nguyên doctor
+      if (a.preserveDoctor) {
+        return {
+          ...state,
+          specialtyId: a.id,
+          specialtyName: a.name,
+          appointmentType: "",
+          dateISO: "",
+          shiftId: null,
+          shiftLabel: undefined,
+          shiftName: undefined,
+          shiftAvailableSlots: undefined,
+          shiftTotalSlots: undefined,
+          patientSelections: [],
+        };
+      }
       return {
         ...state,
         specialtyId: a.id,
@@ -86,6 +113,26 @@ function reducer(state: State, a: Action): State {
         doctorExperience: undefined,
         doctorAvatarUrl: undefined,
         doctorDescription: undefined,
+        appointmentType: "",
+        dateISO: "",
+        shiftId: null,
+        shiftLabel: undefined,
+        shiftName: undefined,
+        shiftAvailableSlots: undefined,
+        shiftTotalSlots: undefined,
+        patientSelections: [],
+      };
+    case "SET_SPECIALTY_AND_DOCTOR":
+      return {
+        ...state,
+        specialtyId: a.specialtyId,
+        specialtyName: a.specialtyName,
+        doctorId: a.doctorId,
+        doctorFullName: a.doctorFullName,
+        doctorDegree: a.doctorDegree,
+        doctorExperience: a.doctorExperience,
+        doctorAvatarUrl: a.doctorAvatarUrl,
+        doctorDescription: a.doctorDescription,
         appointmentType: "",
         dateISO: "",
         shiftId: null,

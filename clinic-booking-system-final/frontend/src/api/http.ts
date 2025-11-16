@@ -1,6 +1,6 @@
 import axios from 'axios';
 
-export const base = import.meta.env.VITE_API_URL;
+export const base: string | undefined = import.meta.env.VITE_API_URL;
 
 // Debug: Log base URL để kiểm tra
 console.log('API Base URL:', base);
