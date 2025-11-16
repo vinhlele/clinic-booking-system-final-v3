@@ -10,6 +10,7 @@ import {
 } from "../../../api/patient";
 import { useAuth } from "../../../hooks/useAuth";
 import { fetchMyProfile } from "../../../api/user";
+import { getDoctorImagePathWithFallback } from "../../../utils/doctorImage";
 
 type ManualFormState = {
   fullName: string;
@@ -290,10 +291,37 @@ export default function Step3Patients() {
             <Card.Body>
               <div className="doctor-preview doctor-preview--compact">
                 <div className="doctor-preview__photo">
-                  <img
-                    src={state.doctorAvatarUrl || "/placeholder-avatar.png"}
-                    alt={state.doctorFullName || "Doctor"}
-                  />
+                  {getDoctorImagePathWithFallback(state.doctorFullName) ? (
+                    <img
+                      src={getDoctorImagePathWithFallback(state.doctorFullName)!}
+                      alt={state.doctorFullName || "Doctor"}
+                      onError={(e) => {
+                        const target = e.target as HTMLImageElement;
+                        target.style.display = 'none';
+                        const placeholder = target.parentElement?.querySelector('.doctor-preview-placeholder');
+                        if (placeholder) {
+                          (placeholder as HTMLElement).style.display = 'flex';
+                        }
+                      }}
+                    />
+                  ) : null}
+                  <div 
+                    className="doctor-preview-placeholder"
+                    style={{ 
+                      display: getDoctorImagePathWithFallback(state.doctorFullName) ? 'none' : 'flex',
+                      width: '100%',
+                      height: '150px',
+                      backgroundColor: '#e9ecef',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      color: '#6c757d',
+                      fontSize: '36px',
+                      fontWeight: 'bold',
+                      borderRadius: '8px'
+                    }}
+                  >
+                    {state.doctorFullName?.charAt(0)?.toUpperCase() || 'BS'}
+                  </div>
                 </div>
                 <div className="doctor-preview__info">
                   <div className="doctor-preview__name">

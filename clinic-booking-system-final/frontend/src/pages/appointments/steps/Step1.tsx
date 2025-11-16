@@ -1,24 +1,15 @@
 import { useEffect, useState } from "react";
 import { Card, Col, Form, Row, Spinner } from "react-bootstrap";
-import { useNavigate } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import { useAppt } from "../../../contexts/AppointmentContext";
 import { fetchSpecialties, type Specialty } from "../../../api/specialty";
 import { fetchDoctorsBySpecialty, type Doctor } from "../../../api/doctor";
+import { getDoctorImagePathWithFallback } from "../../../utils/doctorImage";
 import "../../../styles/appointment.css";
-
-function resolveDoctorAvatar(doctor: Doctor): string | undefined {
-  return (
-    doctor.avatarUrl ??
-    doctor.imageUrl ??
-    doctor.photoUrl ??
-    doctor.profileImage ??
-    undefined
-  );
-}
 
 export default function Step1Select() {
   const { state, dispatch } = useAppt();
-  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const [specialties, setSpecialties] = useState<Specialty[]>([]);
   const [loadingSpec, setLoadingSpec] = useState(true);
 
@@ -36,22 +27,65 @@ export default function Step1Select() {
   }, []);
 
   useEffect(() => {
-    setDoctors([]);
-    setLoadingDoc(false);
-    dispatch({ type: "SET_DOCTOR", id: null });
+    // Chỉ reset danh sách doctors khi specialty thay đổi
     if (!state.specialtyId) {
+      setDoctors([]);
+      setLoadingDoc(false);
       return;
     }
+    
     setLoadingDoc(true);
     (async () => {
       try {
         const data = await fetchDoctorsBySpecialty(Number(state.specialtyId));
         setDoctors(data);
+        
+        // Tự động chọn doctor nếu có doctorId trong URL hoặc state
+        const doctorIdFromUrl = searchParams.get("doctorId");
+        const targetDoctorId = doctorIdFromUrl ? Number(doctorIdFromUrl) : state.doctorId;
+        
+        // Chỉ update doctor nếu:
+        // 1. Có doctorId trong URL và khác với state hiện tại
+        // 2. Hoặc state có doctorId nhưng không match với danh sách doctors hiện tại
+        if (targetDoctorId && data.length > 0) {
+          const doctor = data.find(d => d.id === targetDoctorId);
+          if (doctor) {
+            // Chỉ update nếu doctorId thay đổi hoặc thông tin chưa đầy đủ
+            if (state.doctorId !== doctor.id || !state.doctorFullName) {
+              dispatch({
+                type: "SET_DOCTOR",
+                id: Number(doctor.id),
+                fullName: doctor.fullName,
+                degree: doctor.degree,
+                experience: doctor.experience,
+                avatarUrl: getDoctorImagePathWithFallback(doctor.fullName) || undefined,
+                description: doctor.description,
+                specialtyName: doctor.specialtyName,
+              });
+            }
+          }
+        } else if (state.doctorId && data.length > 0) {
+          // Nếu state đã có doctorId, kiểm tra xem có trong danh sách không
+          const doctor = data.find(d => d.id === state.doctorId);
+          if (doctor && (!state.doctorFullName || !state.doctorAvatarUrl)) {
+            // Cập nhật thông tin doctor nếu thiếu
+            dispatch({
+              type: "SET_DOCTOR",
+              id: Number(doctor.id),
+              fullName: doctor.fullName ?? state.doctorFullName,
+              degree: doctor.degree ?? state.doctorDegree,
+              experience: doctor.experience ?? state.doctorExperience,
+              avatarUrl: getDoctorImagePathWithFallback(doctor.fullName ?? state.doctorFullName) || undefined,
+              description: doctor.description ?? state.doctorDescription,
+              specialtyName: doctor.specialtyName ?? state.specialtyName,
+            });
+          }
+        }
       } finally {
         setLoadingDoc(false);
       }
     })();
-  }, [state.specialtyId]);
+  }, [state.specialtyId, searchParams, dispatch, state.doctorId, state.doctorFullName, state.doctorDegree, state.doctorExperience, state.doctorAvatarUrl, state.doctorDescription, state.specialtyName]);
 
   const canNext = !!state.doctorId;
 
@@ -128,7 +162,7 @@ export default function Step1Select() {
             <Row className="g-3">
               {doctors.map((d) => {
                 const active = state.doctorId === d.id;
-                const avatar = resolveDoctorAvatar(d);
+                const avatar = getDoctorImagePathWithFallback(d.fullName);
                 return (
                   <Col md={6} key={d.id}>
                     <Card
@@ -141,7 +175,7 @@ export default function Step1Select() {
                           fullName: d.fullName,
                           degree: d.degree,
                           experience: d.experience,
-                          avatarUrl: avatar,
+                          avatarUrl: avatar || undefined,
                           description: d.description,
                           specialtyName: d.specialtyName,
                         })
@@ -149,21 +183,36 @@ export default function Step1Select() {
                     >
                       <Card.Body className="d-flex gap-3">
                         <div className="doctor-card__avatar">
-                          <img src={avatar || "/assets/logo.png"} alt={d.fullName} />
+                          {avatar ? (
+                            <img src={avatar} alt={d.fullName} onError={(e) => {
+                              const target = e.target as HTMLImageElement;
+                              target.style.display = 'none';
+                              const placeholder = target.parentElement?.querySelector('.doctor-avatar-placeholder');
+                              if (placeholder) {
+                                (placeholder as HTMLElement).style.display = 'flex';
+                              }
+                            }} />
+                          ) : null}
+                          <div 
+                            className="doctor-avatar-placeholder"
+                            style={{ 
+                              display: avatar ? 'none' : 'flex',
+                              width: '60px',
+                              height: '60px',
+                              backgroundColor: '#e9ecef',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              color: '#6c757d',
+                              fontSize: '24px',
+                              fontWeight: 'bold',
+                              borderRadius: '50%'
+                            }}
+                          >
+                            {d.fullName?.charAt(0)?.toUpperCase() || 'BS'}
+                          </div>
                         </div>
                         <div className="doctor-card__content">
                           <div className="doctor-name">{d.fullName}</div>
-                          <div className="doctor-degree">
-                            {d.degree ? `Degree: ${d.degree}` : "Degree: N/A"}
-                          </div>
-                          <div className="doctor-card__meta">
-                            {d.experience || "Kinh nghiệm chưa cập nhật"}
-                          </div>
-                          {d.description && (
-                            <div className="doctor-card__description text-muted small mt-1">
-                              {d.description}
-                            </div>
-                          )}
                         </div>
                       </Card.Body>
                     </Card>
@@ -179,10 +228,7 @@ export default function Step1Select() {
         {state.doctorId && (
           <div className="appt-selected-tag">
             Đang chọn&nbsp;
-            <strong>
-              {state.doctorFullName}
-              {state.doctorDegree ? ` · ${state.doctorDegree}` : ""}
-            </strong>
+            <strong>{state.doctorFullName}</strong>
           </div>
         )}
       </div>

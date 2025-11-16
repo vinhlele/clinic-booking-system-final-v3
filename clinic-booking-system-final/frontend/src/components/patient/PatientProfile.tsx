@@ -10,8 +10,10 @@ import {
   type PatientInfo,
 } from "../../api/patient";
 import { fetchMyProfile, updateMyProfile, type UpdateUserPayload, type UserProfile } from "../../api/user";
+import { changePasswordApi, type ChangePasswordPayload } from "../../api/auth";
 import { useAuth } from "../../hooks/useAuth";
 import Button from "../common/Button";
+import { useToast } from "../common/ToastProvider";
 
 const emptyForm: CreatePatientInfoPayload = {
   fullName: "",
@@ -29,16 +31,25 @@ const emptyAccountForm = {
 
 export default function PatientProfile() {
   const { user, login } = useAuth();
+  const { showSuccess, showError } = useToast();
+  const todayISO = useMemo(() => new Date().toISOString().slice(0, 10), []);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [records, setRecords] = useState<PatientInfo[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [showModal, setShowModal] = useState(false);
   const [showAccountModal, setShowAccountModal] = useState(false);
+  const [showChangePasswordModal, setShowChangePasswordModal] = useState(false);
   const [form, setForm] = useState<CreatePatientInfoPayload>({ ...emptyForm });
   const [accountForm, setAccountForm] = useState({ ...emptyAccountForm });
+  const [passwordForm, setPasswordForm] = useState({
+    oldPassword: "",
+    newPassword: "",
+    confirmPassword: "",
+  });
   const [submitting, setSubmitting] = useState(false);
   const [updatingAccount, setUpdatingAccount] = useState(false);
+  const [changingPassword, setChangingPassword] = useState(false);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [editingRecord, setEditingRecord] = useState<PatientInfo | null>(null);
   const [recordToDelete, setRecordToDelete] = useState<PatientInfo | null>(null);
@@ -194,6 +205,85 @@ export default function PatientProfile() {
     }
   };
 
+  const openChangePasswordModal = () => {
+    setSuccessMessage(null);
+    setError(null);
+    setPasswordForm({
+      oldPassword: "",
+      newPassword: "",
+      confirmPassword: "",
+    });
+    setShowChangePasswordModal(true);
+  };
+
+  const closeChangePasswordModal = () => {
+    if (!changingPassword) {
+      setShowChangePasswordModal(false);
+      setPasswordForm({
+        oldPassword: "",
+        newPassword: "",
+        confirmPassword: "",
+      });
+    }
+  };
+
+  const handlePasswordChange = (field: keyof typeof passwordForm) => (
+    event: ChangeEvent<HTMLInputElement>
+  ) => {
+    const { value } = event.target;
+    setPasswordForm((prev) => ({ ...prev, [field]: value }));
+  };
+
+  const handleChangePasswordSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setSuccessMessage(null);
+    setError(null);
+    setChangingPassword(true);
+
+    // Validation
+    if (passwordForm.newPassword !== passwordForm.confirmPassword) {
+      setError("Mật khẩu mới không trùng khớp");
+      setChangingPassword(false);
+      return;
+    }
+
+    if (passwordForm.newPassword.length < 6) {
+      setError("Mật khẩu mới phải có ít nhất 6 ký tự");
+      setChangingPassword(false);
+      return;
+    }
+
+    if (!accountData?.email) {
+      setError("Không tìm thấy email của bạn");
+      setChangingPassword(false);
+      return;
+    }
+
+    try {
+      const payload: ChangePasswordPayload = {
+        email: accountData.email,
+        oldPassword: passwordForm.oldPassword,
+        newPassword: passwordForm.newPassword,
+        confirmPassword: passwordForm.confirmPassword,
+      };
+      await changePasswordApi(payload);
+      setSuccessMessage("Đổi mật khẩu thành công");
+      showSuccess("Đổi mật khẩu thành công!");
+      setShowChangePasswordModal(false);
+      setPasswordForm({
+        oldPassword: "",
+        newPassword: "",
+        confirmPassword: "",
+      });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Không thể đổi mật khẩu.";
+      setError(message);
+      showError(message);
+    } finally {
+      setChangingPassword(false);
+    }
+  };
+
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setSuccessMessage(null);
@@ -321,6 +411,9 @@ export default function PatientProfile() {
             ))}
         </div>
         <div className="d-flex align-items-center gap-2 justify-content-end">
+          <Button variant="outline-primary" onClick={openChangePasswordModal}>
+            Đổi mật khẩu
+          </Button>
           <Button variant="outline-secondary" onClick={openAccountModal}>
             Cập nhật tài khoản
           </Button>
@@ -526,6 +619,56 @@ export default function PatientProfile() {
             </Button>
             <Button variant="primary" type="submit" disabled={updatingAccount}>
               {updatingAccount ? <Spinner animation="border" size="sm" /> : "Lưu thay đổi"}
+            </Button>
+          </Modal.Footer>
+        </Form>
+      </Modal>
+
+      <Modal show={showChangePasswordModal} onHide={closeChangePasswordModal} centered>
+        <Form onSubmit={handleChangePasswordSubmit}>
+          <Modal.Header closeButton={!changingPassword}>
+            <Modal.Title>Đổi mật khẩu</Modal.Title>
+          </Modal.Header>
+          <Modal.Body className="d-grid gap-3">
+            <Form.Group controlId="oldPassword">
+              <Form.Label>Mật khẩu hiện tại</Form.Label>
+              <Form.Control
+                type="password"
+                required
+                value={passwordForm.oldPassword}
+                onChange={handlePasswordChange("oldPassword")}
+                placeholder="Nhập mật khẩu hiện tại"
+              />
+            </Form.Group>
+            <Form.Group controlId="newPassword">
+              <Form.Label>Mật khẩu mới</Form.Label>
+              <Form.Control
+                type="password"
+                required
+                value={passwordForm.newPassword}
+                onChange={handlePasswordChange("newPassword")}
+                placeholder="Nhập mật khẩu mới"
+                minLength={6}
+              />
+              <Form.Text className="text-muted">Mật khẩu phải có ít nhất 6 ký tự</Form.Text>
+            </Form.Group>
+            <Form.Group controlId="confirmPassword">
+              <Form.Label>Xác nhận mật khẩu mới</Form.Label>
+              <Form.Control
+                type="password"
+                required
+                value={passwordForm.confirmPassword}
+                onChange={handlePasswordChange("confirmPassword")}
+                placeholder="Nhập lại mật khẩu mới"
+              />
+            </Form.Group>
+          </Modal.Body>
+          <Modal.Footer>
+            <Button variant="outline-secondary" onClick={closeChangePasswordModal} disabled={changingPassword}>
+              Hủy
+            </Button>
+            <Button variant="primary" type="submit" disabled={changingPassword}>
+              {changingPassword ? <Spinner animation="border" size="sm" /> : "Đổi mật khẩu"}
             </Button>
           </Modal.Footer>
         </Form>

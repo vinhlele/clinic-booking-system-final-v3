@@ -33,6 +33,8 @@ export default function Login() {
         navigate("/admin/dashboard", { replace: true });
       } else if (role === "Patient") {
         showSuccess('Đăng nhập thành công!');
+        // Kiểm tra xem có phải mật khẩu tạm không (có thể check qua một flag hoặc để user tự quyết định)
+        // Tạm thời chuyển đến profile, user có thể vào reset password từ đó
         navigate("/patient/profile", { replace: true });
       } else if (role === "Doctor") {
         showSuccess('Đăng nhập thành công!');

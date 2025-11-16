@@ -124,10 +124,10 @@ export default function UpcomingEvents() {
           Hiện chưa có sự kiện nào.
         </Card>
       ) : (
-        <Row className="g-4">
+        <Row className="g-4 justify-content-center">
           {upcomingEvents.map((event) => (
-            <Col key={event.id} xs={12} md={6} lg={4}>
-              <Card className="h-100 shadow-sm border-0">
+            <Col key={event.id} xs={12} md={6} lg={4} className="d-flex">
+              <Card className="h-100 shadow-sm border-0 w-100">
                 <Card.Body className="d-flex flex-column">
                   <div className="mb-2">
                     <div className="badge bg-primary-subtle text-primary">

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button, Card, Carousel, Col, Container, Row, Spinner } from 'react-bootstrap';
 import { fetchDoctorsAll, fetchDoctorById as fetchDoctorByIdApi, type Doctor as ApiDoctor } from '../../api/doctor';
+import { getDoctorImagePathWithFallback } from '../../utils/doctorImage';
 import '../../styles/doctors-section.css';
 
 type DoctorCard = {
@@ -27,12 +28,10 @@ const VISIBLE_COUNT = 3;
 
 function mapApiDoctorToCard(doctor: ApiDoctor): DoctorCard {
   const raw = doctor as unknown as Record<string, unknown>;
-  const avatarUrl = typeof raw.avatarUrl === 'string'
-    ? raw.avatarUrl
-    : typeof raw.imageUrl === 'string'
-      ? raw.imageUrl
-      : undefined;
   const specialization = typeof raw.specialization === 'string' ? raw.specialization : undefined;
+  
+  // Use image from public/images folder instead of API
+  const avatarUrl = getDoctorImagePathWithFallback(doctor.fullName);
 
   return {
     id: doctor.id,
@@ -143,7 +142,16 @@ export default function DoctorsSection({ title = 'Đội ngũ CHUYÊN GIA - BÁC
       }
     }
 
-    navigate(`/appointment?doctorId=${targetId}`.trim(), {
+    // Lấy specialtyId từ doctor detail (sau khi fetch) hoặc từ doctor card ban đầu
+    const specialtyId = (detail as ApiDoctor).specialtyId ?? undefined;
+
+    const params = new URLSearchParams();
+    params.set('doctorId', String(targetId));
+    if (specialtyId) {
+      params.set('specialtyId', String(specialtyId));
+    }
+
+    navigate(`/appointment?${params.toString()}`, {
       state: {
         doctor: detail,
       },
@@ -211,10 +219,32 @@ export default function DoctorsSection({ title = 'Đội ngũ CHUYÊN GIA - BÁC
                               src={d.avatarUrl}
                               alt={d.fullName}
                               className="doctors-section__image"
+                              onError={(e) => {
+                                const target = e.target as HTMLImageElement;
+                                target.style.display = 'none';
+                                const placeholder = target.parentElement?.querySelector('.doctors-section__image-placeholder');
+                                if (placeholder) {
+                                  (placeholder as HTMLElement).style.display = 'flex';
+                                }
+                              }}
                             />
-                          ) : (
-                            <div className="doctors-section__image-placeholder">No Image</div>
-                          )}
+                          ) : null}
+                          <div 
+                            className="doctors-section__image-placeholder"
+                            style={{ 
+                              display: d.avatarUrl ? 'none' : 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              backgroundColor: '#e9ecef',
+                              color: '#6c757d',
+                              fontSize: '24px',
+                              fontWeight: 'bold',
+                              width: '100%',
+                              height: '100%'
+                            }}
+                          >
+                            {d.fullName?.charAt(0) || 'BS'}
+                          </div>
                         </div>
                         <Card.Body className="doctors-section__card-body">
                           <Card.Title as="h3" className="doctors-section__name">
@@ -226,14 +256,25 @@ export default function DoctorsSection({ title = 'Đội ngũ CHUYÊN GIA - BÁC
                           <Card.Text className="doctors-section__specialty">
                             {d.specialtyName || d.specialty || 'Chuyên khoa'}
                           </Card.Text>
-                          <Button
-                            onClick={() => handleBook(d)}
-                            variant="primary"
-                            className="doctors-section__book-btn"
-                            disabled={bookingDoctorId === d.id}
-                          >
-                            {bookingDoctorId === d.id ? 'Đang tải...' : 'Đặt lịch'}
-                          </Button>
+                          <div className="doctors-section__actions">
+                            <Button
+                              onClick={() => navigate('/doctors')}
+                              variant="outline-primary"
+                              size="sm"
+                              className="doctors-section__view-btn"
+                            >
+                              Xem thông tin
+                            </Button>
+                            <Button
+                              onClick={() => handleBook(d)}
+                              variant="primary"
+                              size="sm"
+                              className="doctors-section__book-btn"
+                              disabled={bookingDoctorId === d.id}
+                            >
+                              {bookingDoctorId === d.id ? 'Đang tải...' : 'Đặt lịch'}
+                            </Button>
+                          </div>
                         </Card.Body>
                       </Card>
                     </Col>
@@ -247,3 +288,4 @@ export default function DoctorsSection({ title = 'Đội ngũ CHUYÊN GIA - BÁC
     </section>
   );
 }
+

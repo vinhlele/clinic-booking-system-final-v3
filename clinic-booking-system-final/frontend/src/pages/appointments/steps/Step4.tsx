@@ -3,9 +3,7 @@ import { Alert, Card, Col, Row, Spinner } from "react-bootstrap";
 import { useAppt } from "../../../contexts/AppointmentContext";
 import { bookAppointment, type Appointment } from "../../../api/appointment";
 import { http } from "../../../api/http";
-import { useAuth } from "../../../hooks/useAuth";
-import { useSearchParams } from "react-router-dom";
-import { fetchDoctorById } from "../../../api/doctor";
+import { getDoctorImagePathWithFallback } from "../../../utils/doctorImage";
 
 type PaymentMethod = "VNPAY";
 
@@ -288,11 +286,38 @@ export default function Step4Review() {
                 className="rounded-circle overflow-hidden bg-light mx-auto"
                 style={{ width: 88, height: 88 }}
               >
-                <img
-                  src={state.doctorAvatarUrl || "/placeholder-avatar.png"}
-                  alt={state.doctorFullName || "Doctor"}
-                  style={{ width: "100%", height: "100%", objectFit: "cover" }}
-                />
+                {getDoctorImagePathWithFallback(state.doctorFullName) ? (
+                  <img
+                    src={getDoctorImagePathWithFallback(state.doctorFullName)!}
+                    alt={state.doctorFullName || "Doctor"}
+                    style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                    onError={(e) => {
+                      const target = e.target as HTMLImageElement;
+                      target.style.display = 'none';
+                      const placeholder = target.parentElement?.querySelector('.doctor-avatar-placeholder');
+                      if (placeholder) {
+                        (placeholder as HTMLElement).style.display = 'flex';
+                      }
+                    }}
+                  />
+                ) : null}
+                <div 
+                  className="doctor-avatar-placeholder"
+                  style={{ 
+                    display: getDoctorImagePathWithFallback(state.doctorFullName) ? 'none' : 'flex',
+                    width: '88px',
+                    height: '88px',
+                    backgroundColor: '#e9ecef',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    color: '#6c757d',
+                    fontSize: '32px',
+                    fontWeight: 'bold',
+                    borderRadius: '50%'
+                  }}
+                >
+                  {state.doctorFullName?.charAt(0)?.toUpperCase() || 'BS'}
+                </div>
               </div>
               <div className="fw-semibold mt-3">
                 {state.doctorFullName}

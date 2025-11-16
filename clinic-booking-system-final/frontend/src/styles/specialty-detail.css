@@ -2,6 +2,7 @@
 .specialty-landing-page {
   min-height: 100vh;
   background: #ffffff;
+  font-family: system-ui, -apple-system, Segoe UI, Roboto, Inter, Arial, sans-serif;
 }
 
 /* Hero Section */

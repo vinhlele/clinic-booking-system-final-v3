@@ -7,6 +7,8 @@ import PublicLayout from '../components/common/PublicLayout';
 import Home from '../pages/guest/Home';
 import Login from '../pages/authentication/Login';
 import Register from '../pages/authentication/Register';
+import ForgotPassword from '../pages/authentication/ForgotPassword';
+import ResetPassword from '../pages/authentication/ResetPassword';
 import Appointment from '../pages/appointments/Appointment';
 import { AppointmentProvider } from '../contexts/AppointmentContext';
 import OAuth2Callback from '../pages/authentication/OAuth2Callback';
@@ -74,6 +76,8 @@ export default function AppRoutes() {
         <Route path="/specialty/:id" element={<SpecialtyDetail />} />
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
+        <Route path="/forgot-password" element={<ForgotPassword />} />
+        <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="/admin/register-admin" element={<RegisterAdmin />} />
         <Route path="/oauth2/callback" element={<OAuth2Callback />} />
         <Route path="/payment-result" element={<PaymentResult />} />

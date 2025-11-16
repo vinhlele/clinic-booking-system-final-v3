@@ -9,6 +9,7 @@ export type AdminUser = {
   degree?: string;
   description?: string;
   experience?: string;
+  isEnabled?: boolean; // For tracking enabled/disabled status
 };
 
 type UnknownRecord = Record<string, unknown>;
@@ -30,6 +31,15 @@ function pickString(value: unknown): string | undefined {
   return typeof value === "string" ? value : undefined;
 }
 
+function pickBoolean(value: unknown): boolean | undefined {
+  if (typeof value === "boolean") return value;
+  if (typeof value === "string") {
+    if (value.toLowerCase() === "true") return true;
+    if (value.toLowerCase() === "false") return false;
+  }
+  return undefined;
+}
+
 function normalizeUser(raw: unknown): AdminUser {
   if (!isRecord(raw)) {
     return {
@@ -46,6 +56,7 @@ function normalizeUser(raw: unknown): AdminUser {
     degree: pickString(raw.degree),
     description: pickString(raw.description),
     experience: pickString(raw.experience),
+    isEnabled: pickBoolean(raw.isEnabled) ?? pickBoolean(raw.isEnable) ?? undefined,
   };
 }
 
@@ -61,5 +72,30 @@ export async function fetchAdminUsers(): Promise<AdminUser[]> {
 export async function fetchAdminReceptionists(): Promise<AdminUser[]> {
   const res = await http.get('/admin/receptionists');
   return normalizeUserArray(pickArray(res.data));
+}
+
+export async function fetchAdminPatients(): Promise<AdminUser[]> {
+  const res = await http.get('/admin/patients');
+  return normalizeUserArray(pickArray(res.data));
+}
+
+export async function fetchAllUsersIncludingDisabled(): Promise<AdminUser[]> {
+  const res = await http.get('/admin/all-including-disabled');
+  return normalizeUserArray(pickArray(res.data));
+}
+
+export async function fetchDisabledUsers(): Promise<AdminUser[]> {
+  const res = await http.get('/admin/disabled');
+  return normalizeUserArray(pickArray(res.data));
+}
+
+// Ban user (disable)
+export async function banUser(userId: number): Promise<void> {
+  await http.delete(`/admin/users/${userId}`);
+}
+
+// Unban user (activate)
+export async function unbanUser(userId: number): Promise<void> {
+  await http.post(`/admin/activate/${userId}`);
 }
 
