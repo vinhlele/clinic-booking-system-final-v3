@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
-import { Card, Alert, Spinner } from 'react-bootstrap';
+import { Card, Alert, Button } from 'react-bootstrap';
 
 export default function PaymentRedirect() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const [countdown, setCountdown] = useState(10);
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
 
   const status = searchParams.get('status');
   const appointmentNo = searchParams.get('appointmentNo');
@@ -16,6 +17,18 @@ export default function PaymentRedirect() {
   const isInvalid = status === 'invalid';
   const isNotFound = status === 'notfound';
 
+  // Kiểm tra authentication từ localStorage
+  useEffect(() => {
+    const checkAuth = () => {
+      const token = localStorage.getItem('access_token');
+      const user = localStorage.getItem('user');
+      const authenticated = !!(token && user);
+      setIsAuthenticated(authenticated);
+      return authenticated;
+    };
+    checkAuth();
+  }, []);
+
   useEffect(() => {
     // Countdown timer
     if (countdown > 0) {
@@ -24,8 +37,13 @@ export default function PaymentRedirect() {
       }, 1000);
       return () => clearTimeout(timer);
     } else {
-      // Redirect sau 10 giây
-      navigate('/patient/appointments');
+      // Chỉ redirect nếu đã authenticated
+      const token = localStorage.getItem('access_token');
+      const user = localStorage.getItem('user');
+      if (token && user) {
+        navigate('/patient/appointments', { replace: true });
+      }
+      // Nếu không authenticated, không redirect (giữ nguyên trang)
     }
   }, [countdown, navigate]);
 
@@ -47,9 +65,24 @@ export default function PaymentRedirect() {
                       </div>
                     )}
                   </p>
-                  <Alert variant="success" className="text-start">
-                    <strong>Đang chuyển hướng về trang lịch hẹn của tôi trong {countdown} giây...</strong>
-                  </Alert>
+                  {isAuthenticated ? (
+                    <Alert variant="success" className="text-start">
+                      <strong>Đang chuyển hướng về trang lịch hẹn của tôi trong {countdown} giây...</strong>
+                    </Alert>
+                  ) : (
+                    <Alert variant="warning" className="text-start">
+                      <strong>Vui lòng đăng nhập để xem lịch hẹn của bạn.</strong>
+                    </Alert>
+                  )}
+                  {isAuthenticated && (
+                    <Button
+                      variant="outline-primary"
+                      onClick={() => navigate('/patient/appointments')}
+                      className="w-100 mt-3"
+                    >
+                      Xem lịch hẹn của tôi
+                    </Button>
+                  )}
                 </>
               )}
 
@@ -68,13 +101,28 @@ export default function PaymentRedirect() {
                   {!message && (
                     <p className="text-muted mb-4">
                       {isInvalid && 'Chữ ký thanh toán không hợp lệ. Vui lòng thử lại.'}
-                      {isNotFound && 'Không tìm thấy thông tin đặt lịch. Vui lòng liên hệ hỗ trợ.'}
+{isNotFound && 'Không tìm thấy thông tin đặt lịch. Vui lòng liên hệ hỗ trợ.'}
                       {isFailed && 'Thanh toán không thành công. Vui lòng thử lại hoặc chọn phương thức thanh toán khác.'}
                     </p>
                   )}
-                  <Alert variant={isInvalid ? 'warning' : 'danger'} className="text-start">
-                    <strong>Đang chuyển hướng về trang lịch hẹn trong {countdown} giây...</strong>
-                  </Alert>
+                  {isAuthenticated ? (
+                    <Alert variant={isInvalid ? 'warning' : 'danger'} className="text-start">
+                      <strong>Đang chuyển hướng về trang lịch hẹn trong {countdown} giây...</strong>
+                    </Alert>
+                  ) : (
+                    <Alert variant="warning" className="text-start">
+                      <strong>Vui lòng đăng nhập để xem lịch hẹn của bạn.</strong>
+                    </Alert>
+                  )}
+                  {isAuthenticated && (
+                    <Button
+                      variant="outline-secondary"
+                      onClick={() => navigate('/patient/appointments')}
+                      className="w-100 mt-3"
+                    >
+                      Về trang lịch hẹn
+                    </Button>
+                  )}
                 </>
               )}
             </Card.Body>
@@ -84,4 +132,3 @@ export default function PaymentRedirect() {
     </div>
   );
 }
-

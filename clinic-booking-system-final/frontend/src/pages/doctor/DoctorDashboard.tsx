@@ -125,4 +125,3 @@ export default function DoctorDashboard() {
   );
 }
 
-export default DoctorDashboard;

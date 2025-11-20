@@ -1,8 +1,11 @@
 import { useMemo, useState, useEffect } from "react";
 import { Alert, Card, Col, Row, Spinner } from "react-bootstrap";
+import { useSearchParams } from "react-router-dom";
 import { useAppt } from "../../../contexts/AppointmentContext";
 import { bookAppointment, type Appointment } from "../../../api/appointment";
 import { http } from "../../../api/http";
+import { fetchDoctorById } from "../../../api/doctor";
+import { useAuth } from "../../../hooks/useAuth";
 import { getDoctorImagePathWithFallback } from "../../../utils/doctorImage";
 
 type PaymentMethod = "VNPAY";
@@ -335,6 +338,12 @@ export default function Step4Review() {
                   <div className="text-muted small">Ca khám</div>
                   <div className="fw-semibold">{shiftSummaryText}</div>
                 </Col>
+                {confirmedAppointment?.appointmentTime && (
+                  <Col sm={6}>
+                    <div className="text-muted small">Giờ khám</div>
+                    <div className="fw-semibold">{confirmedAppointment.appointmentTime}</div>
+                  </Col>
+                )}lllllllllllllllllll
                 <Col sm={6}>
                   <div className="text-muted small">Hình thức</div>
                   <div className="fw-semibold">
@@ -469,7 +478,10 @@ export default function Step4Review() {
         {paymentStatus === "SUCCESS" && confirmedAppointment && (
           <Alert variant="success" className="mb-0">
             Lịch hẹn của bạn với bác sĩ <strong>{confirmedAppointment.doctorName ?? state.doctorFullName}</strong>{" "}
-            vào ngày <strong>{formatDate(confirmedAppointment.appointmentDate ?? state.dateISO)}</strong>{" "}
+            vào ngày <strong>{formatDate(confirmedAppointment.appointmentDate ?? state.dateISO)}</strong>
+            {confirmedAppointment.appointmentTime && (
+              <> lúc <strong>{confirmedAppointment.appointmentTime}</strong></>
+            )}{" "}
             đã được xác nhận.
           </Alert>
         )}

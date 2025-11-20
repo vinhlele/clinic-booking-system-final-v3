@@ -43,6 +43,7 @@ export type UpdateDoctorPayload = {
   degree?: string;
   description?: string;
   experience?: string;
+  consultationFee?: number;
 };
 
 /* Chuẩn hoá response */

@@ -5,10 +5,12 @@ import { useAppt } from "../../../contexts/AppointmentContext";
 import { fetchSpecialties, type Specialty } from "../../../api/specialty";
 import { fetchDoctorsBySpecialty, type Doctor } from "../../../api/doctor";
 import { getDoctorImagePathWithFallback } from "../../../utils/doctorImage";
+import { useNavigate } from "react-router-dom";
 import "../../../styles/appointment.css";
 
 export default function Step1Select() {
   const { state, dispatch } = useAppt();
+  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [specialties, setSpecialties] = useState<Specialty[]>([]);
   const [loadingSpec, setLoadingSpec] = useState(true);
