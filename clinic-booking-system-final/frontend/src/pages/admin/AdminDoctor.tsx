@@ -125,6 +125,7 @@ export default function AdminDoctor() {
     degree: "",
     description: "",
     experience: "",
+    consultationFee: 0,
   });
   const [savingUpdate, setSavingUpdate] = useState(false);
   const [updateImageFile, setUpdateImageFile] = useState<File | null>(null);
@@ -269,6 +270,7 @@ export default function AdminDoctor() {
         degree: doc.degree || "",
         description: doc.description || "",
         experience: doc.experience || "",
+        consultationFee: doc.consultationFee || 0,
       });
       // Load existing doctor image if available
       setUpdateImageFile(null);
@@ -414,7 +416,7 @@ export default function AdminDoctor() {
     const { name, value } = e.target;
     setUpdateForm((p) => ({
       ...p,
-      [name]: name === "specialtyId" ? Number(value) : value,
+      [name]: name === "specialtyId" || name === "consultationFee" ? Number(value) : value,
     }));
   };
 
@@ -455,6 +457,7 @@ export default function AdminDoctor() {
         degree: updateForm.degree,
         description: updateForm.description,
         experience: updateForm.experience,
+        consultationFee: updateForm.consultationFee > 0 ? updateForm.consultationFee : undefined,
       };
       if (specChanged) payload.specialtyId = updateForm.specialtyId;
 
@@ -872,6 +875,12 @@ export default function AdminDoctor() {
                     ? `#${detailDoctor.specialtyId}`
                     : "—")}
               </div>
+              <div>
+                <strong>Consultation Fee:</strong>{" "}
+                {detailDoctor.consultationFee
+                  ? `${detailDoctor.consultationFee.toLocaleString("vi-VN")} VND`
+                  : "—"}
+              </div>
             </div>
           ) : (
             <div className="d-flex align-items-center gap-2">
@@ -993,6 +1002,23 @@ export default function AdminDoctor() {
                       value={updateForm.description}
                       onChange={onUpdateChange}
                     />
+                  </Form.Group>
+                </Col>
+                <Col md={12}>
+                  <Form.Group controlId="uConsultationFee">
+                    <Form.Label>Consultation Fee (VND)</Form.Label>
+                    <Form.Control
+                      type="number"
+                      name="consultationFee"
+                      value={updateForm.consultationFee || ""}
+                      onChange={onUpdateChange}
+                      min="0"
+                      step="1000"
+                      placeholder="Enter consultation fee in VND"
+                    />
+                    <Form.Text className="text-muted">
+                      Phí khám của bác sĩ (tính bằng VND)
+                    </Form.Text>
                   </Form.Group>
                 </Col>
                 <Col md={12}>

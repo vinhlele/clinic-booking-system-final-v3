@@ -198,6 +198,32 @@ export default function DoctorAppointment() {
     }
   };
 
+  const startAppointment = async (appointmentId: number) => {
+    setLoading(true);
+    setError("");
+    try {
+      const res = await apiStartAppointment(appointmentId);
+      if (res.ok) {
+        // Reload appointment để có status mới nhất
+        const detailRes = await fetchDetail(appointmentId);
+        if (detailRes.ok && detailRes.data) {
+          setViewItem(detailRes.data);
+          // Reset prescription flag khi start appointment mới
+          setAddedPrescription(false);
+        }
+        // Reload danh sách appointments
+        await reloadAfterAction();
+      } else {
+        setError(res.error || "Không thể bắt đầu cuộc hẹn. Vui lòng thử lại.");
+      }
+    } catch (e: unknown) {
+      const message = e instanceof Error ? e.message : "Không thể bắt đầu cuộc hẹn. Vui lòng thử lại.";
+      setError(message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleJoinMeeting = async (appointmentId: number, meetingUrl?: string, currentStatus?: string) => {
     if (!meetingUrl || !appointmentId) return;
     
@@ -479,17 +505,42 @@ export default function DoctorAppointment() {
         </Modal.Body>
         <Modal.Footer>
           <Stack direction="horizontal" gap={2} className="ms-auto">
-            {/* Button Join Meeting cho appointment ONLINE: hiển thị khi CHECKED_IN hoặc IN_PROGRESS (chưa completed) */}
+            {/* Button Start Appointment cho CHECK_IN: hiển thị cho cả ONLINE và OFFLINE */}
+            {viewItem && normStatus(viewItem.status) === "CHECK_IN" && (
+              <>
+                {/* Nếu là ONLINE và có meetingUrl -> hiển thị "Tham gia cuộc họp" */}
+                {viewItem.type === "ONLINE" && viewItem.meetingUrl ? (
+                  <Button
+                    variant="success"
+                    onClick={() => handleJoinMeeting(viewItem.id, viewItem.meetingUrl, viewItem.status)}
+                    disabled={loading}
+                  >
+                    {loading ? "Đang xử lý..." : "Tham gia cuộc họp"}
+                  </Button>
+                ) : (
+                  /* Nếu là OFFLINE hoặc ONLINE không có meetingUrl -> hiển thị "Bắt đầu khám" */
+                  <Button
+                    variant="success"
+                    onClick={() => startAppointment(viewItem.id)}
+                    disabled={loading}
+                  >
+                    {loading ? "Đang xử lý..." : "Bắt đầu khám"}
+                  </Button>
+                )}
+              </>
+            )}
+
+            {/* Button Join Meeting cho appointment ONLINE đang IN_PROGRESS */}
             {viewItem && 
              viewItem.type === "ONLINE" && 
              viewItem.meetingUrl &&
-             (normStatus(viewItem.status) === "CHECK_IN" || normStatus(viewItem.status) === "IN_PROGRESS") && (
+             normStatus(viewItem.status) === "IN_PROGRESS" && (
               <Button
-                variant="success"
+                variant="info"
                 onClick={() => handleJoinMeeting(viewItem.id, viewItem.meetingUrl, viewItem.status)}
                 disabled={loading}
               >
-                {loading ? "Đang xử lý..." : "Tham gia cuộc họp"}
+                Tham gia cuộc họp
               </Button>
             )}
             
@@ -517,7 +568,6 @@ export default function DoctorAppointment() {
                     <Button
                       variant="success"
                       onClick={() => completeAppointment(viewItem.id)}
-                      disabled={!addedPrescription}
                     >
                       Complete
                     </Button>

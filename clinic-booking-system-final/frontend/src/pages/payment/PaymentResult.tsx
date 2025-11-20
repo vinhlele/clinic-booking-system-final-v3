@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
-import { Card, Alert, Button, Spinner } from 'react-bootstrap';
+import { Card, Button, Spinner } from 'react-bootstrap';
 import { http } from '../../api/http';
 import { fetchMyUpcomingAppointments, type Appointment } from '../../api/appointment';
 import { checkinAppointment } from '../../api/appointment';
@@ -82,7 +82,7 @@ export default function PaymentResult() {
       const paymentUrl = paymentRes.data?.paymentUrl;
       if (!paymentUrl) {
         throw new Error('Không nhận được URL thanh toán từ server');
-      }
+}
 
       // Redirect đến VNPay
       window.location.href = paymentUrl;
@@ -158,7 +158,7 @@ export default function PaymentResult() {
                   <h3 className={`${isInvalid ? 'text-warning' : 'text-danger'} mb-3`}>
                     {isInvalid && 'Chữ ký không hợp lệ'}
                     {isNotFound && 'Không tìm thấy thông tin'}
-                    {isFailed && 'Thanh toán thất bại'}
+{isFailed && 'Thanh toán thất bại'}
                   </h3>
                   {message && (
                     <p className="text-muted mb-4">{message}</p>
@@ -208,4 +208,3 @@ export default function PaymentResult() {
     </div>
   );
 }
-

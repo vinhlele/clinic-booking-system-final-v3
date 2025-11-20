@@ -132,9 +132,9 @@ public class AppointmentStatusService {
         if (appointment.getStatus() != AppointmentStatus.IN_PROGRESS)
             throw new IllegalStateException("Only appointments in progress can be completed");
 
-        boolean hasPrescription = prescriptionRepo.existsByAppointmentId(appointment.getId());
-        if (!hasPrescription)
-            throw new IllegalStateException("Appointment must have a prescription before completion");
+//        boolean hasPrescription = prescriptionRepo.existsByAppointmentId(appointment.getId());
+//        if (!hasPrescription)
+//            throw new IllegalStateException("Appointment must have a prescription before completion");
 
         appointment.setStatus(AppointmentStatus.COMPLETED);
 

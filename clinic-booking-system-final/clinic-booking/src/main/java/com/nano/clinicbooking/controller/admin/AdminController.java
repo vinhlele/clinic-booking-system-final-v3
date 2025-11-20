@@ -84,6 +84,7 @@ public class AdminController {
         if (req.getDegree() != null) doctor.setDegree(req.getDegree());
         if (req.getExperience() != null) doctor.setExperience(req.getExperience());
         if (req.getDescription() != null) doctor.setDescription(req.getDescription());
+        if (req.getConsultationFee() != null) doctor.setConsultationFee(req.getConsultationFee());
 
         // Update specialty if provided
         if (req.getSpecialtyId() != null) {
