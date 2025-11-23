@@ -3,101 +3,143 @@ import { http } from './http';
 export interface News {
   id: number;
   title: string;
-  link?: string;
-  description?: string;
-  summary?: string;
-  pubDate?: string;
-  source?: {
-    id: number;
-    name: string;
-    category?: string;
-  };
+  content?: string;
+  category?: string;
+  status?: string; // DRAFT / PUBLISHED / ARCHIVED
+  author?: string;
+  publishedAt?: string;
   imageUrl?: string;
-  image?: string;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null;
+export interface NewsRequest {
+  title: string;
+  content?: string;
+  category?: string;
+  status?: string;
+  author?: string;
+  publishedAt?: string;
+  imageUrl?: string;
 }
 
-function pickArray<T>(data: unknown): T[] {
-  if (Array.isArray(data)) return data as T[];
-  if (isRecord(data)) {
-    if (Array.isArray(data.data)) return data.data as T[];
-    if (Array.isArray(data.items)) return data.items as T[];
-  }
-  return [];
+export interface NewsPageResponse {
+  content: News[];
+  pageNumber: number;
+  pageSize: number;
+  totalElements: number;
+  totalPages: number;
+  last: boolean;
 }
 
-function normalizeNews(raw: unknown): News {
-  if (!isRecord(raw)) {
-    return {
-      id: Number((raw as { id?: number })?.id ?? 0),
-      title: '',
-    };
-  }
-
-  const sourceRaw = isRecord(raw.source) ? raw.source : undefined;
-
-  // pubDate có thể là LocalDateTime từ backend, cần convert
-  let pubDateStr: string | undefined;
-  if (raw.pubDate) {
-    if (typeof raw.pubDate === 'string') {
-      pubDateStr = raw.pubDate;
-    } else if (isRecord(raw.pubDate)) {
-      // Nếu là object LocalDateTime, convert sang ISO string
-      pubDateStr = String(raw.pubDate);
-    }
-  }
-
-  return {
-    id: Number(raw.id ?? 0),
-    title: (raw.title as string | undefined) ?? '',
-    link: typeof raw.link === 'string' ? raw.link : undefined,
-    description: typeof raw.description === 'string' ? raw.description : undefined,
-    summary: typeof raw.summary === 'string' ? raw.summary : undefined,
-    pubDate: pubDateStr,
-    source: sourceRaw
-      ? {
-          id: Number(sourceRaw.id ?? 0),
-          name: (sourceRaw.name as string | undefined) ?? '',
-          category: typeof sourceRaw.category === 'string' ? sourceRaw.category : undefined,
-        }
-      : undefined,
-    imageUrl: typeof raw.imageUrl === 'string' ? raw.imageUrl : undefined,
-    image: typeof raw.image === 'string' ? raw.image : undefined,
-  };
-}
-
-function normalizeNewsArray(list: unknown[]): News[] {
-  return (list || []).map(normalizeNews);
+export interface NewsQueryParams {
+  keyword?: string;
+  status?: string;
+  category?: string;
+  fromDate?: string;
+  toDate?: string;
+  page?: number;
+  size?: number;
+  sortBy?: string;
+  sortDir?: 'asc' | 'desc';
 }
 
 /**
- * GET /rss-sources/news/latest?limit=20
- * Lấy tin tức mới nhất
+ * Lấy danh sách news với pagination, search, filter
  */
-export async function fetchLatestNews(limit: number = 6): Promise<News[]> {
-  try {
-    const res = await http.get(`/rss-sources/news/latest?limit=${limit}`);
-    return normalizeNewsArray(pickArray(res.data));
-  } catch (error) {
-    console.error('Error fetching latest news:', error);
-    return [];
-  }
+export async function fetchNews(params: NewsQueryParams = {}): Promise<NewsPageResponse> {
+  const queryParams = new URLSearchParams();
+  
+  if (params.keyword) queryParams.append('keyword', params.keyword);
+  if (params.status) queryParams.append('status', params.status);
+  if (params.category) queryParams.append('category', params.category);
+  if (params.fromDate) queryParams.append('fromDate', params.fromDate);
+  if (params.toDate) queryParams.append('toDate', params.toDate);
+  if (params.page !== undefined) queryParams.append('page', String(params.page));
+  if (params.size !== undefined) queryParams.append('size', String(params.size));
+  if (params.sortBy) queryParams.append('sortBy', params.sortBy);
+  if (params.sortDir) queryParams.append('sortDir', params.sortDir);
+
+  const res = await http.get(`/api/news?${queryParams.toString()}`);
+  return res.data;
 }
 
 /**
- * GET /rss-sources/news/source/{id}?limit=20
- * Lấy tin tức theo nguồn
+ * Lấy chi tiết news theo ID
  */
-export async function fetchNewsBySource(sourceId: number, limit: number = 20): Promise<News[]> {
-  try {
-    const res = await http.get(`/rss-sources/news/source/${sourceId}?limit=${limit}`);
-    return normalizeNewsArray(pickArray(res.data));
-  } catch (error) {
-    console.error('Error fetching news by source:', error);
-    return [];
-  }
+export async function fetchNewsById(id: number): Promise<News> {
+  const res = await http.get(`/api/news/${id}`);
+  return res.data;
+}
+
+/**
+ * Tạo news mới
+ */
+export async function createNews(data: NewsRequest): Promise<News> {
+  const res = await http.post('/api/news', data);
+  return res.data;
+}
+
+/**
+ * Cập nhật news
+ */
+export async function updateNews(id: number, data: NewsRequest): Promise<News> {
+  const res = await http.put(`/api/news/${id}`, data);
+  return res.data;
+}
+
+/**
+ * Xóa news
+ */
+export async function deleteNews(id: number): Promise<void> {
+  await http.delete(`/api/news/${id}`);
+}
+
+/**
+ * Xóa tất cả news (Admin only)
+ */
+export async function deleteAllNews(): Promise<{ message: string; deletedCount: number }> {
+  const res = await http.delete('/api/news/all');
+  return res.data;
+}
+
+/**
+ * Upload ảnh lên Cloudinary
+ */
+export async function uploadNewsImage(file: File): Promise<string> {
+  const formData = new FormData();
+  formData.append('file', file);
+  
+  const res = await http.post('/api/news/upload-image', formData, {
+    headers: {
+      'Content-Type': 'multipart/form-data',
+    },
+  });
+  
+  return res.data.imageUrl;
+}
+
+/**
+ * Tạo news với file (multipart)
+ */
+export async function createNewsWithFile(
+  data: NewsRequest & { file: File }
+): Promise<News> {
+  const formData = new FormData();
+  formData.append('title', data.title);
+  if (data.content) formData.append('content', data.content);
+  if (data.category) formData.append('category', data.category);
+  if (data.status) formData.append('status', data.status);
+  if (data.author) formData.append('author', data.author);
+  if (data.publishedAt) formData.append('publishedAt', data.publishedAt);
+  formData.append('file', data.file);
+
+  const res = await http.post('/api/news/create-with-file', formData, {
+    headers: {
+      'Content-Type': 'multipart/form-data',
+    },
+  });
+  
+  return res.data;
 }
 

@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
-import { Container, Row, Col, Card, Spinner } from 'react-bootstrap';
-import { fetchLatestNews, type News } from '../../api/news';
+import { Container, Row, Col, Card, Spinner, Button } from 'react-bootstrap';
+import { useNavigate } from 'react-router-dom';
+import { fetchNews, type News } from '../../api/news';
 import '../../styles/news-section.css';
 
 export default function NewsSection() {
   const [news, setNews] = useState<News[]>([]);
   const [loading, setLoading] = useState(true);
+  const navigate = useNavigate();
 
   useEffect(() => {
     loadNews();
@@ -14,8 +16,15 @@ export default function NewsSection() {
   const loadNews = async () => {
     try {
       setLoading(true);
-      const data = await fetchLatestNews(6);
-      setNews(data);
+      // Chỉ lấy tin tức đã PUBLISHED
+      const response = await fetchNews({
+        status: 'PUBLISHED',
+        page: 0,
+        size: 6,
+        sortBy: 'publishedAt',
+        sortDir: 'desc',
+      });
+      setNews(response.content);
     } catch (error) {
       console.error('Error loading news:', error);
     } finally {
@@ -43,9 +52,7 @@ export default function NewsSection() {
   };
 
   const handleNewsClick = (newsItem: News) => {
-    if (newsItem.link) {
-      window.open(newsItem.link, '_blank', 'noopener,noreferrer');
-    }
+    navigate(`/news/${newsItem.id}`);
   };
 
   return (
@@ -56,6 +63,13 @@ export default function NewsSection() {
           <p className="news-section__subtitle text-muted">
             Cập nhật những thông tin y tế mới nhất và hữu ích
           </p>
+          <Button
+            variant="outline-primary"
+            onClick={() => navigate('/news')}
+            className="mt-3"
+          >
+            Xem tất cả tin tức →
+          </Button>
         </div>
 
         {loading ? (
@@ -74,13 +88,14 @@ export default function NewsSection() {
             {news.map((item) => (
               <Col key={item.id} md={6} lg={4}>
                 <Card
-                  className={`news-card h-100 ${item.link ? 'news-card--clickable' : ''}`}
-                  onClick={() => item.link && handleNewsClick(item)}
+                  className={`news-card h-100 news-card--clickable`}
+                  onClick={() => handleNewsClick(item)}
+                  style={{ cursor: 'pointer' }}
                 >
-                  {(item.imageUrl || item.image) && (
+                  {item.imageUrl && (
                     <div className="news-card__image-wrapper">
                       <img
-                        src={item.imageUrl || item.image}
+                        src={item.imageUrl}
                         alt={item.title}
                         className="news-card__image"
                         onError={(e) => {
@@ -91,31 +106,26 @@ export default function NewsSection() {
                     </div>
                   )}
                   <Card.Body className="news-card__body">
-                    {item.source && (
-                      <div className="news-card__source">
-                        <span className="news-card__source-name">{item.source.name}</span>
-                        {item.source.category && (
-                          <span className="news-card__source-category"> • {item.source.category}</span>
-                        )}
+                    {item.category && (
+                      <div className="news-card__category">
+                        <span className="news-card__category-name">{item.category}</span>
                       </div>
                     )}
                     <Card.Title className="news-card__title">{item.title}</Card.Title>
-                    {(item.description || item.summary) && (
+                    {item.content && (
                       <Card.Text className="news-card__description">
-                        {truncateText(item.description || item.summary || '')}
+                        {truncateText(item.content)}
                       </Card.Text>
                     )}
                     <div className="news-card__footer">
-                      {item.pubDate && (
+                      {item.publishedAt && (
                         <small className="text-muted news-card__date">
-                          {formatDate(item.pubDate)}
+                          {formatDate(item.publishedAt)}
                         </small>
                       )}
-                      {item.link && (
-                        <small className="news-card__read-more">
-                          Đọc thêm →
-                        </small>
-                      )}
+                      <small className="news-card__read-more">
+                        Đọc thêm →
+                      </small>
                     </div>
                   </Card.Body>
                 </Card>
