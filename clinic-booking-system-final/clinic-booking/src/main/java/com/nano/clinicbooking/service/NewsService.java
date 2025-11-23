@@ -94,6 +94,12 @@ public class NewsService {
         newsRepository.deleteById(id);
     }
 
+    public long deleteAll() {
+        long count = newsRepository.count();
+        newsRepository.deleteAll();
+        return count;
+    }
+
     private void applyRequestToEntity(NewsRequest request, News news) {
         news.setTitle(request.getTitle());
         news.setContent(request.getContent());

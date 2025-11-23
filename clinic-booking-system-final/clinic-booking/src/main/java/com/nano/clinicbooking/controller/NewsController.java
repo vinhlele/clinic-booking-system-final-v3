@@ -9,6 +9,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -63,6 +64,17 @@ public class NewsController {
     public NewsResponse update(@PathVariable Long id,
                                @RequestBody NewsRequest request) {
         return newsService.update(id, request);
+    }
+
+    // DELETE ALL (Admin only) - Phải đặt trước /{id} để tránh conflict
+    @PreAuthorize("hasAuthority('Admin')")
+    @DeleteMapping("/all")
+    public ResponseEntity<Map<String, Object>> deleteAll() {
+        long deletedCount = newsService.deleteAll();
+        return ResponseEntity.ok(Map.of(
+                "message", "Đã xóa tất cả tin tức",
+                "deletedCount", deletedCount
+        ));
     }
 
     // DELETE

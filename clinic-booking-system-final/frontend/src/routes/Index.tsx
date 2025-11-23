@@ -39,6 +39,7 @@ import AdminEvents from '../pages/admin/AdminEvents';
 import AdminVouchers from '../pages/admin/AdminVouchers';
 import AdminGroupHealth from '../pages/admin/AdminGroupHealth';
 import AdminGroupHealthAnalyze from '../pages/admin/AdminGroupHealthAnalyze';
+import AdminNews from '../pages/admin/AdminNews';
 //Trang doctor
 import DoctorLayout from '../components/layout/doctorlayouts/DoctorLayout';
 import DoctorDashboard from '../pages/doctor/DoctorDashboard';
@@ -58,6 +59,8 @@ import Doctors from '../pages/guest/Doctors';
 import Services from '../pages/guest/Services';
 import AboutPage from '../pages/guest/About';
 import SpecialtyDetail from '../pages/guest/SpecialtyDetail';
+import NewsList from '../pages/guest/NewsList';
+import NewsDetail from '../pages/guest/NewsDetail';
 import PaymentResult from '../pages/payment/PaymentResult';
 import PaymentRedirect from '../pages/payment/PaymentRedirect';
 
@@ -74,6 +77,8 @@ export default function AppRoutes() {
         <Route path="/services" element={<Services />} />
         <Route path="/about" element={<AboutPage />} />
         <Route path="/specialty/:id" element={<SpecialtyDetail />} />
+        <Route path="/news" element={<NewsList />} />
+        <Route path="/news/:id" element={<NewsDetail />} />
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
@@ -127,6 +132,7 @@ export default function AppRoutes() {
             <Route path="/admin/vouchers" element={<AdminVouchers />} />
             <Route path="/admin/group-health" element={<AdminGroupHealth />} />
             <Route path="/admin/group-health/:id/analyze" element={<AdminGroupHealthAnalyze />} />
+            <Route path="/admin/news" element={<AdminNews />} />
           </Route>
         </Route>
       </Route>
