@@ -5,6 +5,7 @@ import com.nano.clinicbooking.dto.request.WalkInAppointmentRequest;
 import com.nano.clinicbooking.enums.AppointmentStatus;
 import com.nano.clinicbooking.enums.AppointmentType;
 import com.nano.clinicbooking.enums.SlotStatus;
+import com.nano.clinicbooking.enums.ShiftStatus;
 import com.nano.clinicbooking.exception.ResourceNotFoundException;
 import com.nano.clinicbooking.mapper.AppointmentMapper;
 import com.nano.clinicbooking.model.*;
@@ -13,6 +14,7 @@ import com.nano.clinicbooking.repository.appointment.AppointmentRepository;
 import com.nano.clinicbooking.repository.doctor.DoctorRepository;
 import com.nano.clinicbooking.repository.doctor.DoctorShiftRepository;
 import com.nano.clinicbooking.repository.grouphealth.GroupHealthAssignmentRepository;
+import com.nano.clinicbooking.model.groupheath.GroupHealthAssignment;
 import com.nano.clinicbooking.repository.patient_info.PatientInformationRepository;
 import com.nano.clinicbooking.repository.patient.PatientRepository;
 import com.nano.clinicbooking.repository.search_user.UserRepository;
@@ -91,6 +93,25 @@ public class AppointmentCreationService {
             DoctorShift shift = shiftRepo.findById(request.getShiftId())
                     .orElseThrow(() -> new ResourceNotFoundException("Shift not found"));
 
+            // ✅ Kiểm tra shift status: chỉ cho đặt nếu ACTIVE
+            if (shift.getStatus() != ShiftStatus.ACTIVE) {
+                String statusMessage = switch (shift.getStatus()) {
+                    case UNAVAILABLE -> "Tất cả slot trong ca đã được đặt";
+                    case BOOKED -> "Ca khám này đã được phân công cho khám nhóm";
+                    case CANCELLED -> "Ca khám này đã bị hủy";
+                    default -> "Ca khám không khả dụng";
+                };
+                throw new IllegalStateException("❌ " + statusMessage + ". Vui lòng chọn ca khác.");
+            }
+
+            // ✅ Kiểm tra xem shift có bị block bởi Group Health Assignment không
+            List<GroupHealthAssignment> groupHealthAssignments = groupHealthAssignmentRepository.findByShiftId(shift.getId());
+            if (!groupHealthAssignments.isEmpty()) {
+                throw new IllegalStateException(
+                        "❌ Ca khám này đã được phân công cho khám nhóm. " +
+                                "Vui lòng chọn ca khác."
+                );
+            }
 
             // ✅ Tìm slot AVAILABLE đầu tiên (chưa có appointment)
             // Sử dụng repository method để tìm slot có status AVAILABLE
@@ -147,6 +168,17 @@ public class AppointmentCreationService {
             appointment.setSlot(targetSlot);
             appointment.setAppointmentDate(shift.getDate());
             appointment.setAppointmentTime(targetSlot.getStartTime());
+
+            // ✅ Kiểm tra nếu tất cả slot đã được booked → chuyển shift sang UNAVAILABLE
+            List<ShiftSlot> allSlots = slotRepo.findByShiftIdOrderBySlotNumberAsc(shift.getId());
+            long bookedSlotsCount = allSlots.stream()
+                    .filter(s -> s.getStatus() == SlotStatus.BOOKED)
+                    .count();
+            
+            if (bookedSlotsCount == allSlots.size() && shift.getStatus() == ShiftStatus.ACTIVE) {
+                shift.setStatus(ShiftStatus.UNAVAILABLE);
+                shiftRepo.save(shift);
+            }
         }
 
 
@@ -377,6 +409,26 @@ public class AppointmentCreationService {
             );
         }
 
+        // ✅ Kiểm tra shift status: chỉ cho tạo follow-up nếu ACTIVE
+        if (newShift.getStatus() != ShiftStatus.ACTIVE) {
+            String statusMessage = switch (newShift.getStatus()) {
+                case UNAVAILABLE -> "Tất cả slot trong ca đã được đặt";
+                case BOOKED -> "Ca khám này đã được phân công cho khám nhóm";
+                case CANCELLED -> "Ca khám này đã bị hủy";
+                default -> "Ca khám không khả dụng";
+            };
+            throw new IllegalStateException("❌ " + statusMessage + ". Vui lòng chọn ca khác.");
+        }
+
+        // ✅ Kiểm tra xem shift có bị block bởi Group Health Assignment không
+        List<GroupHealthAssignment> groupHealthAssignments = groupHealthAssignmentRepository.findByShiftId(newShift.getId());
+        if (!groupHealthAssignments.isEmpty()) {
+            throw new IllegalStateException(
+                    "❌ Ca khám này đã được phân công cho khám nhóm. " +
+                            "Vui lòng chọn ca khác."
+            );
+        }
+
         // ✅ Gán slot cho appointment mới
         targetSlot.setStatus(SlotStatus.BOOKED);
         slotRepo.save(targetSlot);
@@ -385,6 +437,17 @@ public class AppointmentCreationService {
         newAppointment.setSlot(targetSlot);
         newAppointment.setAppointmentDate(newShift.getDate());
         newAppointment.setAppointmentTime(targetSlot.getStartTime());
+
+        // ✅ Kiểm tra nếu tất cả slot đã được booked → chuyển shift sang UNAVAILABLE
+        List<ShiftSlot> allSlots = slotRepo.findByShiftIdOrderBySlotNumberAsc(newShift.getId());
+        long bookedSlotsCount = allSlots.stream()
+                .filter(s -> s.getStatus() == SlotStatus.BOOKED)
+                .count();
+        
+        if (bookedSlotsCount == allSlots.size() && newShift.getStatus() == ShiftStatus.ACTIVE) {
+            newShift.setStatus(ShiftStatus.UNAVAILABLE);
+            shiftRepo.save(newShift);
+        }
 
         // 🔹 6. Copy patientInfos từ appointment cũ
         if (originalAppointment.getPatientInfos() != null && !originalAppointment.getPatientInfos().isEmpty()) {

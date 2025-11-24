@@ -248,9 +248,12 @@ export async function checkinAppointment(id: number): Promise<ActionResponse> {
   }
 }
 
-export async function cancelAppointment(id: number): Promise<ActionResponse> {
+export type CancelReason = "PATIENT_SELF" | "PATIENT_REQUEST" | "CLINIC_REQUEST" | "DOCTOR_REQUEST";
+
+export async function cancelAppointment(id: number, cancelReason?: CancelReason): Promise<ActionResponse> {
   try {
-    await http.put(`/appointments/cancel/${id}`);
+    const params = cancelReason ? `?cancelReason=${cancelReason}` : "";
+    await http.put(`/appointments/cancel/${id}${params}`);
     return { ok: true };
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : "Failed to cancel";

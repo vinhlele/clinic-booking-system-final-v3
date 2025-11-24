@@ -24,6 +24,7 @@ import {
   rescheduleAppointment,
   bookWalkInAppointment,
   type WalkInAppointmentPayload,
+  type CancelReason,
 } from "../../api/appointment";
 
 import AppointmentStatus from "../../components/appointment/AppointmentStatus";
@@ -119,6 +120,11 @@ export default function RecepAppointment() {
   const [rescheduleDate, setRescheduleDate] = useState<string>(() => toISODateInput(new Date()));
   const [loadingShifts, setLoadingShifts] = useState<boolean>(false);
 
+  // Cancel modal state
+  const [showCancelModal, setShowCancelModal] = useState<boolean>(false);
+  const [cancelAppointmentId, setCancelAppointmentId] = useState<number | null>(null);
+  const [selectedCancelReason, setSelectedCancelReason] = useState<CancelReason | "">("");
+
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string>("");
 
@@ -165,29 +171,23 @@ export default function RecepAppointment() {
         .then(setBookDoctors)
         .catch(() => setBookDoctors([]));
       setBookDoctorId("");
+      setBookShiftId(null); // Reset shift khi thay đổi specialty
     } else {
       setBookDoctors([]);
       setBookDoctorId("");
+      setBookShiftId(null);
     }
   }, [bookSpecialtyId]);
 
-  // Load shifts when doctor and date change
+  // Load shifts when doctor and date change - chỉ load khi đã chọn bác sĩ
   useEffect(() => {
-    if (bookDate) {
-      if (bookDoctorId) {
-        loadBookShifts(bookDate, Number(bookDoctorId));
-      } else if (bookSpecialtyId && bookDoctors.length > 0) {
-        // If no doctor selected but specialty is selected, load shifts from all doctors in specialty
-        loadBookShiftsForSpecialty(bookDate);
-      } else {
-        setBookShifts([]);
-        setBookShiftId(null);
-      }
+    if (bookDate && bookDoctorId) {
+      loadBookShifts(bookDate, Number(bookDoctorId));
     } else {
       setBookShifts([]);
       setBookShiftId(null);
     }
-  }, [bookDoctorId, bookDate, bookSpecialtyId, bookDoctors.length]);
+  }, [bookDoctorId, bookDate]);
 
   async function loadAppointments(st: UiStatus | "ALL", d: string) {
     setLoading(true);
@@ -238,12 +238,30 @@ export default function RecepAppointment() {
     setLoading(false);
   };
 
-  const handleCancel = async (id: number) => {
+  const handleOpenCancel = (id: number) => {
+    setCancelAppointmentId(id);
+    setSelectedCancelReason("");
+    setShowCancelModal(true);
+  };
+
+  const handleCancel = async () => {
+    if (!cancelAppointmentId || !selectedCancelReason) {
+      setError("Vui lòng chọn lý do hủy lịch hẹn");
+      return;
+    }
+
     setLoading(true);
-    const res = await cancelAppointment(id);
-    if (res.ok) await loadAppointments(status, date);
-    else setError(res.error || "Cancel failed");
-    setViewItem(null);
+    setError("");
+    const res = await cancelAppointment(cancelAppointmentId, selectedCancelReason as CancelReason);
+    if (res.ok) {
+      await loadAppointments(status, date);
+      setShowCancelModal(false);
+      setCancelAppointmentId(null);
+      setSelectedCancelReason("");
+      setViewItem(null);
+    } else {
+      setError(res.error || "Cancel failed");
+    }
     setLoading(false);
   };
 
@@ -388,8 +406,10 @@ export default function RecepAppointment() {
     setLoadingBookShifts(true);
     try {
       const shifts = await fetchShiftsByDoctorAndDate(doctorId, targetDate);
+      // ✅ Chỉ lấy shift có status = ACTIVE
+      const activeShifts = shifts.filter((s) => s.status === "ACTIVE");
       // Filter shifts based on current time (only allow shifts after current time for today)
-      const bookableShifts = shifts.filter((s) => isShiftBookable(s, targetDate));
+      const bookableShifts = activeShifts.filter((s) => isShiftBookable(s, targetDate));
       
       const shiftsWithAvailableSlots = bookableShifts.map((s) => {
         const rawSlots = Array.isArray(s.slots) ? (s.slots as DoctorShiftSlot[]) : [];
@@ -412,45 +432,6 @@ export default function RecepAppointment() {
     }
   };
 
-  // Load shifts for booking by specialty (all doctors in specialty)
-  const loadBookShiftsForSpecialty = async (targetDate: string) => {
-    setLoadingBookShifts(true);
-    try {
-      // Load shifts from all doctors in the specialty
-      const allShifts: DoctorShift[] = [];
-      for (const doctor of bookDoctors) {
-        try {
-          const shifts = await fetchShiftsByDoctorAndDate(doctor.id, targetDate);
-          allShifts.push(...shifts);
-        } catch (e) {
-          // Skip if error loading shifts for a doctor
-          console.warn(`Failed to load shifts for doctor ${doctor.id}:`, e);
-        }
-      }
-      
-      // Filter shifts based on current time (only allow shifts after current time for today)
-      const bookableShifts = allShifts.filter((s) => isShiftBookable(s, targetDate));
-      
-      const shiftsWithAvailableSlots = bookableShifts.map((s) => {
-        const rawSlots = Array.isArray(s.slots) ? (s.slots as DoctorShiftSlot[]) : [];
-        const availableCount = rawSlots.filter((slot) => {
-          const status = (slot.status ?? slot.slotStatus ?? "").toUpperCase();
-          return status === "AVAILABLE" || status === "FREE";
-        }).length;
-        return {
-          ...s,
-          slots: rawSlots,
-          availableSlotsCount: availableCount,
-        };
-      });
-      setBookShifts(shiftsWithAvailableSlots as DoctorShiftWithSlots[]);
-    } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : "Failed to load shifts");
-      setBookShifts([]);
-    } finally {
-      setLoadingBookShifts(false);
-    }
-  };
 
 
   // Handle book appointment (chỉ cho bệnh nhân mới)
@@ -484,6 +465,18 @@ export default function RecepAppointment() {
     dobDate.setHours(0, 0, 0, 0);
     if (dobDate >= todayForDob) {
       setError("Ngày sinh phải trước ngày hôm nay");
+      return;
+    }
+
+    // Kiểm tra đã chọn bác sĩ
+    if (!bookDoctorId) {
+      setError("Vui lòng chọn bác sĩ");
+      return;
+    }
+
+    // Kiểm tra đã chọn ca khám
+    if (!bookShiftId) {
+      setError("Vui lòng chọn ca khám");
       return;
     }
 
@@ -750,7 +743,7 @@ export default function RecepAppointment() {
                 <Button
                   variant="outline-danger"
                   size="md"
-                  onClick={() => handleCancel(viewItem.id)}
+                  onClick={() => handleOpenCancel(viewItem.id)}
                 >
                   Cancel
                 </Button>
@@ -778,7 +771,7 @@ export default function RecepAppointment() {
                 <Button
                   variant="outline-danger"
                   size="md"
-                  onClick={() => handleCancel(viewItem.id)}
+                  onClick={() => handleOpenCancel(viewItem.id)}
                 >
                   Cancel
                 </Button>
@@ -806,7 +799,7 @@ export default function RecepAppointment() {
                 <Button
                   variant="outline-danger"
                   size="md"
-                  onClick={() => handleCancel(viewItem.id)}
+                  onClick={() => handleOpenCancel(viewItem.id)}
                 >
                   Cancel
                 </Button>
@@ -825,6 +818,97 @@ export default function RecepAppointment() {
               </>
             )}
           </Stack>
+        </Modal.Footer>
+      </Modal>
+
+      {/* ---------- CANCEL MODAL ---------- */}
+      <Modal
+        show={showCancelModal}
+        onHide={() => {
+          if (!loading) {
+            setShowCancelModal(false);
+            setCancelAppointmentId(null);
+            setSelectedCancelReason("");
+            setError("");
+          }
+        }}
+        centered
+      >
+        <Modal.Header closeButton={!loading}>
+          <Modal.Title>Hủy lịch hẹn</Modal.Title>
+        </Modal.Header>
+        <Modal.Body>
+          {error && (
+            <div className="alert alert-danger mb-3" role="alert">
+              {error}
+            </div>
+          )}
+          {(() => {
+            const appointment = appointments.find(a => a.id === cancelAppointmentId);
+            return appointment && (
+              <div className="mb-3">
+                <p><strong>Thông tin lịch hẹn:</strong></p>
+                <ul>
+                  <li><strong>Bệnh nhân:</strong> {appointment.patientName || "—"}</li>
+                  <li><strong>Bác sĩ:</strong> {appointment.doctorName || "—"}</li>
+                  <li><strong>Ngày:</strong> {appointment.appointmentDate || "—"}</li>
+                  <li><strong>Giờ:</strong> {appointment.appointmentTime || "—"}</li>
+                </ul>
+              </div>
+            );
+          })()}
+          <Form.Group>
+            <Form.Label>
+              <strong>Lý do hủy <span className="text-danger">*</span></strong>
+            </Form.Label>
+            <Form.Select
+              value={selectedCancelReason}
+              onChange={(e) => setSelectedCancelReason(e.target.value as CancelReason | "")}
+              disabled={loading}
+            >
+              <option value="">-- Chọn lý do hủy --</option>
+              <option value="PATIENT_REQUEST">
+                Bệnh nhân yêu cầu
+              </option>
+              <option value="CLINIC_REQUEST">
+                Hệ thống phòng khám
+              </option>
+              <option value="DOCTOR_REQUEST">
+                Bác sĩ yêu cầu
+              </option>
+            </Form.Select>
+            <Form.Text className="text-muted">
+              <div className="mt-2">
+                <strong>Lưu ý:</strong>
+                <ul className="mb-0" style={{ fontSize: "0.9rem" }}>
+                  <li><strong>Bệnh nhân yêu cầu:</strong> Sẽ tính vào số lần hủy của bệnh nhân. Nếu hủy quá 3 lần, tài khoản sẽ bị khóa.</li>
+                  <li><strong>Hệ thống phòng khám:</strong> Không tính vào số lần hủy của bệnh nhân.</li>
+                  <li><strong>Bác sĩ yêu cầu:</strong> Sẽ tính vào số lần hủy của bác sĩ.</li>
+                </ul>
+              </div>
+            </Form.Text>
+          </Form.Group>
+        </Modal.Body>
+        <Modal.Footer>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              setShowCancelModal(false);
+              setCancelAppointmentId(null);
+              setSelectedCancelReason("");
+              setError("");
+            }}
+            disabled={loading}
+          >
+            Hủy
+          </Button>
+          <Button
+            variant="danger"
+            onClick={handleCancel}
+            disabled={loading || !selectedCancelReason}
+          >
+            {loading ? "Đang xử lý..." : "Xác nhận hủy"}
+          </Button>
         </Modal.Footer>
       </Modal>
 
@@ -1026,10 +1110,13 @@ export default function RecepAppointment() {
 
                 <Col md={6}>
                   <Form.Group>
-                    <Form.Label>Bác sĩ (tùy chọn)</Form.Label>
+                    <Form.Label>Bác sĩ <span className="text-danger">*</span></Form.Label>
                     <Form.Select
                       value={bookDoctorId}
-                      onChange={(e) => setBookDoctorId(e.target.value)}
+                      onChange={(e) => {
+                        setBookDoctorId(e.target.value);
+                        setBookShiftId(null); // Reset shift khi thay đổi bác sĩ
+                      }}
                       disabled={!bookSpecialtyId}
                     >
                       <option value="">-- Chọn bác sĩ --</option>
@@ -1039,6 +1126,9 @@ export default function RecepAppointment() {
                         </option>
                       ))}
                     </Form.Select>
+                    <Form.Text className="text-muted">
+                      Vui lòng chọn bác sĩ
+                    </Form.Text>
                   </Form.Group>
                 </Col>
 
@@ -1076,11 +1166,19 @@ export default function RecepAppointment() {
                     <Form.Label>Ca khám <span className="text-danger">*</span></Form.Label>
                     {loadingBookShifts ? (
                       <div>Đang tải ca khám...</div>
+                    ) : !bookDoctorId ? (
+                      <Form.Select disabled>
+                        <option value="">-- Vui lòng chọn bác sĩ trước --</option>
+                      </Form.Select>
+                    ) : bookShifts.length === 0 ? (
+                      <Form.Select disabled>
+                        <option value="">-- Không có ca khám khả dụng --</option>
+                      </Form.Select>
                     ) : (
                       <Form.Select
                         value={bookShiftId || ""}
                         onChange={(e) => setBookShiftId(Number(e.target.value) || null)}
-                        disabled={!bookDate || !bookSpecialtyId}
+                        disabled={!bookDate || !bookDoctorId}
                       >
                         <option value="">-- Chọn ca khám --</option>
                         {bookShifts.map((shift) => (
@@ -1092,6 +1190,11 @@ export default function RecepAppointment() {
                           </option>
                         ))}
                       </Form.Select>
+                    )}
+                    {!bookDoctorId && (
+                      <Form.Text className="text-muted">
+                        Vui lòng chọn bác sĩ trước để xem các ca khám khả dụng
+                      </Form.Text>
                     )}
                   </Form.Group>
                 </Col>

@@ -81,7 +81,7 @@ export default function DoctorAppointment() {
         // Prefer using doctorId if available (for admin viewing doctor's appointments)
         // Otherwise use fetchMyShifts which uses authenticated doctor from token
         const list = doctorId
-          ? await fetchShiftsByDoctorAndDate(doctorId, date)
+          ? (await fetchShiftsByDoctorAndDate(doctorId, date)).filter((s) => s.status === "ACTIVE")
           : await fetchMyShifts();
         setShifts(list || []);
       } catch (e: unknown) {
@@ -268,7 +268,9 @@ export default function DoctorAppointment() {
     setLoadingShifts(true);
     setError("");
     try {
-      const shifts = await fetchShiftsByDoctorAndDate(doctorId, targetDate);
+      const allShifts = await fetchShiftsByDoctorAndDate(doctorId, targetDate);
+      // ✅ Chỉ lấy shift có status = ACTIVE
+      const shifts = allShifts.filter((s) => s.status === "ACTIVE");
       // Filter shifts that have available slots
       const shiftsWithAvailableSlots = shifts.filter((s) => {
         const rawSlots = Array.isArray(s.slots) ? s.slots : [];
@@ -321,7 +323,9 @@ export default function DoctorAppointment() {
         await reloadAfterAction();
         // Reload shifts for current date
         if (doctorId) {
-          const list = await fetchShiftsByDoctorAndDate(doctorId, date);
+          const allShifts = await fetchShiftsByDoctorAndDate(doctorId, date);
+          // ✅ Chỉ lấy shift có status = ACTIVE
+          const list = allShifts.filter((s) => s.status === "ACTIVE");
           setShifts(list || []);
         }
       } else {

@@ -140,15 +140,29 @@ public class  AppointmentController {
     @PutMapping("/complete/{id}")
     public ResponseEntity<ApiResponse> completeAppointment(@PathVariable Long id) {
         AppointmentDto dto = appointmentService.changeStatus(id, AppointmentStatus.COMPLETED, null);
-        return ResponseEntity.ok(new ApiResponse("Appointment marked as completed", dto));
+        return ResponseEntity.ok(new ApiResponse("Appointment mar ked as completed", dto));
     }
 
 
     @PreAuthorize("hasAnyAuthority('Receptionist','Patient')")
     @PutMapping("/cancel/{id}")
-    public ResponseEntity<ApiResponse> cancelAppointment(HttpServletRequest req, @PathVariable Long id) {
+    public ResponseEntity<ApiResponse> cancelAppointment(
+            HttpServletRequest req, 
+            @PathVariable Long id,
+            @RequestParam(required = false) String cancelReason) {
         Long actorId = (Long) req.getAttribute("userId");
-        AppointmentDto dto = appointmentService.changeStatus(id, AppointmentStatus.CANCELLED, actorId);
+        
+        com.nano.clinicbooking.enums.CancelReason reason = null;
+        if (cancelReason != null && !cancelReason.isEmpty()) {
+            try {
+                reason = com.nano.clinicbooking.enums.CancelReason.valueOf(cancelReason.toUpperCase());
+            } catch (IllegalArgumentException e) {
+                return ResponseEntity.badRequest()
+                        .body(new ApiResponse("Invalid cancel reason: " + cancelReason, null));
+            }
+        }
+        
+        AppointmentDto dto = appointmentService.changeStatus(id, AppointmentStatus.CANCELLED, actorId, reason);
         return ResponseEntity.ok(new ApiResponse("Appointment canceled", dto));
     }
 
@@ -246,9 +260,12 @@ public class  AppointmentController {
     @GetMapping("/my-upcoming")
     public ResponseEntity<ApiResponse> getMyUpcomingAppointments(HttpServletRequest req) {
         Long patientId = (Long) req.getAttribute("userId");
-        var list = appointmentService.getAppointmentsByPatientAndStatuses(
+        LocalDate today = LocalDate.now();
+        // Chỉ lấy appointments từ hôm nay trở đi với status PENDING_CONFIRMATION hoặc CONFIRMED
+        var list = appointmentService.getAppointmentsByPatientAndStatusesFromDate(
                 patientId,
-                List.of(AppointmentStatus.PENDING_CONFIRMATION, AppointmentStatus.CONFIRMED)
+                List.of(AppointmentStatus.PENDING_CONFIRMATION, AppointmentStatus.CONFIRMED),
+                today
         );
         return ResponseEntity.ok(new ApiResponse("Upcoming appointments", list));
     }
@@ -257,11 +274,17 @@ public class  AppointmentController {
     @GetMapping("/my-completed")
     public ResponseEntity<ApiResponse> getMyCompletedAppointments(HttpServletRequest req) {
         Long patientId = (Long) req.getAttribute("userId");
+        // Lấy tất cả appointments đã kết thúc: COMPLETED, EXPIRED, NO_SHOW, CANCELLED
         var list = appointmentService.getAppointmentsByPatientAndStatuses(
                 patientId,
-                List.of(AppointmentStatus.COMPLETED)
+                List.of(
+                        AppointmentStatus.COMPLETED,
+                        AppointmentStatus.EXPIRED,
+                        AppointmentStatus.NO_SHOW,
+                        AppointmentStatus.CANCELLED
+                )
         );
-        return ResponseEntity.ok(new ApiResponse("Completed appointments with prescriptions", list));
+        return ResponseEntity.ok(new ApiResponse("Appointment history", list));
     }
 }
 

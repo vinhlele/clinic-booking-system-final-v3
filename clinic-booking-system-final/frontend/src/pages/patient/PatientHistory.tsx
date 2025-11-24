@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Alert, Button, Modal, Spinner } from "react-bootstrap";
+import { Alert, Button, Modal, Spinner, Card, Row, Col } from "react-bootstrap";
 import { statusLabel, type UiStatus } from "../../components/appointment/AppointmentStatus";
 import { fetchMyHistoryAppointments, type Appointment } from "../../api/appointment";
 import { getPrescriptionsByAppointment, type Prescription } from "../../api/prescription";
+import Paging from "../../components/common/Paging";
 
-const historyStatusOrder: UiStatus[] = ["COMPLETED"];
+const historyStatusOrder: UiStatus[] = ["COMPLETED", "CANCELLED", "NO_SHOW", "EXPIRED"];
 type ChipTone = "blue" | "green" | "purple" | "red";
 
 const HISTORY_STATUS_META: Partial<
@@ -26,6 +27,27 @@ const HISTORY_STATUS_META: Partial<
     badge: "Completed",
     defaultReason: "Khám đã hoàn thành",
   },
+  CANCELLED: {
+    title: "Đã hủy",
+    description: "Các lịch hẹn đã bị hủy.",
+    tone: "red",
+    badge: "Cancelled",
+    defaultReason: "Lịch hẹn đã hủy",
+  },
+  NO_SHOW: {
+    title: "Không đến",
+    description: "Các lịch hẹn đã xác nhận nhưng bệnh nhân không đến.",
+    tone: "purple",
+    badge: "No Show",
+    defaultReason: "Không đến khám",
+  },
+  EXPIRED: {
+    title: "Hết hạn",
+    description: "Các lịch hẹn đã hết hạn do chưa được xác nhận kịp thời.",
+    tone: "blue",
+    badge: "Expired",
+    defaultReason: "Lịch hẹn hết hạn",
+  },
 };
 
 export default function PatientHistory() {
@@ -37,6 +59,8 @@ export default function PatientHistory() {
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState<string | null>(null);
   const [prescriptions, setPrescriptions] = useState<Prescription[]>([]);
+  const [currentPages, setCurrentPages] = useState<Partial<Record<UiStatus, number>>>({});
+  const itemsPerPage = 9; // 3 rows x 3 columns = 9 items per page
 
   const loadHistory = useCallback(async () => {
     try {
@@ -60,14 +84,45 @@ export default function PatientHistory() {
     void loadHistory();
   }, [loadHistory]);
 
-  const grouped = useMemo(() => {
-    return appointments.reduce<Record<UiStatus, Appointment[]>>((acc, item) => {
-      const key = item.status;
-      if (!acc[key]) acc[key] = [];
-      acc[key].push(item);
-      return acc;
-    }, {} as Record<UiStatus, Appointment[]>);
+  // Group appointments by status và sort
+  const groupedAppointments = useMemo(() => {
+    const grouped: Record<UiStatus, Appointment[]> = {} as Record<UiStatus, Appointment[]>;
+    
+    appointments.forEach((item) => {
+      if (!grouped[item.status]) {
+        grouped[item.status] = [];
+      }
+      grouped[item.status].push(item);
+    });
+
+    // Sort mỗi group theo date và time (mới nhất trước)
+    Object.keys(grouped).forEach((status) => {
+      grouped[status as UiStatus].sort((a, b) => {
+        if (a.appointmentDate && b.appointmentDate) {
+          const dateCompare = b.appointmentDate.localeCompare(a.appointmentDate); // Reverse để mới nhất trước
+          if (dateCompare !== 0) return dateCompare;
+          if (a.appointmentTime && b.appointmentTime) {
+            return b.appointmentTime.localeCompare(a.appointmentTime); // Reverse
+          }
+        }
+        return 0;
+      });
+    });
+
+    return grouped;
   }, [appointments]);
+
+  // Pagination cho mỗi status group
+  const getPaginatedAppointments = (appointmentList: Appointment[], page: number, pageSize: number) => {
+    const totalPages = Math.ceil(appointmentList.length / pageSize);
+    const startIndex = (page - 1) * pageSize;
+    const endIndex = startIndex + pageSize;
+    return {
+      items: appointmentList.slice(startIndex, endIndex),
+      totalPages,
+      currentPage: page,
+    };
+  };
 
   const formatStatusInfo = (status: UiStatus) => {
     const meta = HISTORY_STATUS_META[status];
@@ -175,59 +230,129 @@ export default function PatientHistory() {
             </div>
           ) : (
             historyStatusOrder.map((status) => {
-              const list = grouped[status] ?? [];
-              if (!list.length) return null;
+              const statusAppointments = groupedAppointments[status] || [];
+              if (statusAppointments.length === 0) return null;
+
               const info = formatStatusInfo(status);
+              const currentPage = currentPages[status] || 1;
+              const { items: paginatedItems, totalPages } = getPaginatedAppointments(
+                statusAppointments,
+                currentPage,
+                itemsPerPage
+              );
+
               return (
-                <div key={status} className="patient-card">
-                  <div className="patient-card__header">
+                <Card key={status} className="patient-card mb-4">
+                  <Card.Header 
+                    className="d-flex justify-content-between align-items-center"
+                    style={{
+                      backgroundColor: info.tone === 'blue' ? '#e7f1ff' : 
+                                     info.tone === 'green' ? '#d1e7dd' : 
+                                     info.tone === 'red' ? '#f8d7da' :
+                                     '#e2d9f3',
+                      borderBottom: `3px solid ${
+                        info.tone === 'blue' ? '#0d6efd' : 
+                        info.tone === 'green' ? '#198754' : 
+                        info.tone === 'red' ? '#dc3545' :
+                        '#6f42c1'
+                      }`
+                    }}
+                  >
                     <div>
-                      <h2 className="patient-card__title mb-0">{info.title}</h2>
-                      {info.description && <p className="patient-card__subtitle">{info.description}</p>}
+                      <h5 className="mb-1 fw-bold">{info.title}</h5>
+                      {info.description && (
+                        <small className="text-muted">{info.description}</small>
+                      )}
                     </div>
-                    <div className={`patient-status-chip tone-${info.tone}`}>
-                      <span className="patient-status-chip__dot" />
-                      {info.badge}
-                    </div>
-                  </div>
-                  <div className="patient-appointment-list">
-                    {list.map((item) => (
-                      <div key={item.id} className="patient-appointment-item">
-                        <div className="patient-appointment-title">
-                          {item.reason?.trim() || info.defaultReason || "Lịch hẹn"}
-                        </div>
-                        <div className="patient-appointment-grid">
-                          <div className="patient-appointment-field">
-                            <span className="patient-appointment-label">Ngày</span>
-                            <span className="patient-appointment-value">{formatDate(item.appointmentDate)}</span>
-                          </div>
-                          <div className="patient-appointment-field">
-                            <span className="patient-appointment-label">Giờ</span>
-                            <span className="patient-appointment-value">{formatTime(item.appointmentTime)}</span>
-                          </div>
-                          <div className="patient-appointment-field">
-                            <span className="patient-appointment-label">Bác sĩ</span>
-                            <span className="patient-appointment-value">{item.doctorName || "—"}</span>
-                          </div>
-                          <div className="patient-appointment-field">
-                            <span className="patient-appointment-label">Chuyên khoa</span>
-                            <span className="patient-appointment-value">{item.specialtyName || "—"}</span>
-                          </div>
-                        </div>
-                        {item.patients?.length ? (
-                          <div className="patient-appointment-extra">
-                            <strong>Hồ sơ khám:</strong> {getPatientsLabel(item)}
-                          </div>
-                        ) : null}
-                        <div className="patient-appointment-actions">
-                          <Button variant="outline-primary" size="sm" onClick={() => openDetail(item)}>
-                            Xem chi tiết
-                          </Button>
-                        </div>
+                    <span className={`badge bg-${info.tone === 'blue' ? 'primary' : info.tone === 'green' ? 'success' : info.tone === 'red' ? 'danger' : 'info'}`}>
+                      {info.badge} ({statusAppointments.length})
+                    </span>
+                  </Card.Header>
+                  <Card.Body>
+                    <Row className="g-3">
+                      {paginatedItems.map((item) => (
+                        <Col key={item.id} xs={12} sm={6} lg={4}>
+                          <Card 
+                            className="h-100 shadow-sm appointment-card" 
+                            style={{ 
+                              borderLeft: `4px solid ${
+                                info.tone === 'blue' ? '#0d6efd' : 
+                                info.tone === 'green' ? '#198754' : 
+                                info.tone === 'red' ? '#dc3545' :
+                                '#6f42c1'
+                              }`
+                            }}
+                          >
+                            <Card.Body className="d-flex flex-column p-3">
+                              {/* Title */}
+                              <h6 className="mb-2 fw-bold" style={{ fontSize: '0.95rem', lineHeight: '1.3' }}>
+                                {item.reason?.trim() || info.defaultReason || "Lịch hẹn"}
+                              </h6>
+
+                              {/* Info Grid - Compact */}
+                              <div className="mb-2 flex-grow-1" style={{ fontSize: '0.85rem' }}>
+                                <div className="d-flex justify-content-between mb-1">
+                                  <span className="text-muted">Ngày:</span>
+                                  <strong>{formatDate(item.appointmentDate)}</strong>
+                                </div>
+                                <div className="d-flex justify-content-between mb-1">
+                                  <span className="text-muted">Giờ:</span>
+                                  <strong>{formatTime(item.appointmentTime)}</strong>
+                                </div>
+                                <div className="d-flex justify-content-between mb-1">
+                                  <span className="text-muted">Bác sĩ:</span>
+                                  <strong className="text-end" style={{ maxWidth: '60%' }}>{item.doctorName || "—"}</strong>
+                                </div>
+                                {item.specialtyName && (
+                                  <div className="d-flex justify-content-between mb-1">
+                                    <span className="text-muted">Chuyên khoa:</span>
+                                    <strong className="text-end" style={{ maxWidth: '60%' }}>{item.specialtyName}</strong>
+                                  </div>
+                                )}
+                                {item.patients?.length ? (
+                                  <div className="mt-2 pt-2 border-top">
+                                    <small className="text-muted d-block mb-1">Hồ sơ khám:</small>
+                                    <small className="d-block">{getPatientsLabel(item)}</small>
+                                  </div>
+                                ) : null}
+                              </div>
+
+                              {/* Action button */}
+                              <div className="mt-auto pt-2 border-top">
+                                <Button 
+                                  variant="outline-primary" 
+                                  size="sm" 
+                                  onClick={() => openDetail(item)}
+                                  className="w-100"
+                                  style={{ fontSize: '0.8rem', padding: '0.25rem 0.5rem' }}
+                                >
+                                  Xem chi tiết
+                                </Button>
+                              </div>
+                            </Card.Body>
+                          </Card>
+                        </Col>
+                      ))}
+                    </Row>
+
+                    {/* Pagination cho từng status group */}
+                    {totalPages > 1 && (
+                      <div className="mt-3">
+                        <Paging
+                          total={statusAppointments.length}
+                          page={currentPage}
+                          pageSize={itemsPerPage}
+                          onChange={(page) => {
+                            setCurrentPages((prev) => ({
+                              ...prev,
+                              [status]: page,
+                            }));
+                          }}
+                        />
                       </div>
-                    ))}
-                  </div>
-                </div>
+                    )}
+                  </Card.Body>
+                </Card>
               );
             })
           )}

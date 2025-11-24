@@ -1,5 +1,6 @@
 package com.nano.clinicbooking.dto.response;
 
+import com.nano.clinicbooking.enums.ShiftStatus;
 import com.nano.clinicbooking.enums.ShiftType;
 import lombok.Getter;
 import lombok.Setter;
@@ -20,6 +21,7 @@ public class DoctorShiftDto {
     private LocalTime endTime;
     private Integer maxPatients;
     private String note;
+    private ShiftStatus status; // ✅ Thêm field status
 
     private List<ShiftSlotDto> slots;
 

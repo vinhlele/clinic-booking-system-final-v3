@@ -62,6 +62,8 @@ public class ExcelParser {
             String c0 = getCellString(row, 0, fmt);
             String c1 = getCellString(row, 1, fmt);
             String c2 = getCellString(row, 2, fmt);
+            String c3 = getCellString(row, 3, fmt); // Năm sinh
+            String c4 = getCellString(row, 4, fmt); // Giới tính
 
             if (rowIdx == 0) {
                 headerDetected = looksLikeHeader(c0, c1, c2);
@@ -69,10 +71,46 @@ public class ExcelParser {
             }
 
             if (isBlank(c0) && isBlank(c1) && isBlank(c2)) { rowIdx++; continue; }
-            out.add(new GroupHealthMemberInfo(nullToEmpty(c0), nullToEmpty(c1), nullToEmpty(c2)));
+            
+            // Parse năm sinh
+            Integer birthYear = null;
+            if (!isBlank(c3)) {
+                try {
+                    birthYear = Integer.parseInt(c3.trim());
+                } catch (NumberFormatException e) {
+                    // Ignore invalid year
+                }
+            }
+            
+            // Parse giới tính (normalize)
+            String gender = normalizeGender(c4);
+            
+            out.add(new GroupHealthMemberInfo(
+                nullToEmpty(c0), 
+                nullToEmpty(c1), 
+                nullToEmpty(c2),
+                birthYear,
+                gender
+            ));
             rowIdx++;
         }
         return out;
+    }
+    
+    /**
+     * Normalize gender string to standard format (MALE, FEMALE, OTHER)
+     */
+    private static String normalizeGender(String gender) {
+        if (isBlank(gender)) return null;
+        String normalized = gender.trim().toUpperCase();
+        if (normalized.contains("NAM") || normalized.equals("M") || normalized.equals("MALE")) {
+            return "MALE";
+        } else if (normalized.contains("NỮ") || normalized.contains("NU") || normalized.equals("F") || normalized.equals("FEMALE")) {
+            return "FEMALE";
+        } else if (normalized.contains("KHÁC") || normalized.contains("KHAC") || normalized.equals("O") || normalized.equals("OTHER")) {
+            return "OTHER";
+        }
+        return normalized; // Return as-is if not recognized
     }
 
     private static String getCellString(Row row, int idx, DataFormatter fmt) {
@@ -110,6 +148,8 @@ public class ExcelParser {
                 String c0 = arr.length > 0 ? arr[0].trim() : "";
                 String c1 = arr.length > 1 ? arr[1].trim() : "";
                 String c2 = arr.length > 2 ? arr[2].trim() : "";
+                String c3 = arr.length > 3 ? arr[3].trim() : ""; // Năm sinh
+                String c4 = arr.length > 4 ? arr[4].trim() : ""; // Giới tính
 
                 if (first) {
                     first = false;
@@ -117,7 +157,20 @@ public class ExcelParser {
                 }
                 if (isBlank(c0) && isBlank(c1) && isBlank(c2)) continue;
 
-                out.add(new GroupHealthMemberInfo(c0, c1, c2));
+                // Parse năm sinh
+                Integer birthYear = null;
+                if (!isBlank(c3)) {
+                    try {
+                        birthYear = Integer.parseInt(c3);
+                    } catch (NumberFormatException e) {
+                        // Ignore invalid year
+                    }
+                }
+                
+                // Parse giới tính
+                String gender = normalizeGender(c4);
+
+                out.add(new GroupHealthMemberInfo(c0, c1, c2, birthYear, gender));
             }
         }
         return out;

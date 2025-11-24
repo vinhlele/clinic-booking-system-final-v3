@@ -168,13 +168,13 @@ public class GroupHealthApprovalServiceImpl implements GroupHealthApprovalServic
             log.warn("Notify failed: {}", ex.getMessage());
         }
 
-        // Hủy các shift đã dùng
+        // ✅ Chuyển các shift đã được assign sang BOOKED (không cho đặt lịch thông thường nữa)
         Set<DoctorShift> usedShifts = toSave.stream()
                 .map(GroupHealthAssignment::getShift)
                 .collect(Collectors.toSet());
 
         for (DoctorShift shift : usedShifts) {
-            shift.setStatus(ShiftStatus.CANCELLED);
+            shift.setStatus(ShiftStatus.BOOKED);
         }
         doctorShiftRepository.saveAll(usedShifts);
 

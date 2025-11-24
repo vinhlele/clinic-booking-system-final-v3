@@ -222,7 +222,7 @@ export default function GroupHealthRegistrationPage() {
                 required
               />
               <Form.Text className="text-muted">
-                File Excel/CSV chứa danh sách thành viên (Họ và tên, Gmail, Số điện thoại)
+                File Excel/CSV chứa danh sách thành viên (Họ và tên, Gmail, Số điện thoại, Năm sinh, Giới tính)
               </Form.Text>
               {excelFile && (
                 <div className="mt-2 text-success small">

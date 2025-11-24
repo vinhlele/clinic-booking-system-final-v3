@@ -343,7 +343,7 @@ export default function Step4Review() {
                     <div className="text-muted small">Giờ khám</div>
                     <div className="fw-semibold">{confirmedAppointment.appointmentTime}</div>
                   </Col>
-                )}lllllllllllllllllll
+                )}
                 <Col sm={6}>
                   <div className="text-muted small">Hình thức</div>
                   <div className="fw-semibold">

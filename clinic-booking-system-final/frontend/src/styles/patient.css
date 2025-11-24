@@ -94,6 +94,15 @@
   flex-direction: column;
   gap: 18px;
 }
+.appointment-card {
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.appointment-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15) !important;
+}
+
 .patient-card-my{
   height: 180px;
   background: #ffffff;

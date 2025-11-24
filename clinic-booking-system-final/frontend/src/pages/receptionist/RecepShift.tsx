@@ -356,7 +356,7 @@ function DoctorChip({
   return (
     <div className="appt appt-default" style={{ justifyContent: "flex-start" }}>
       <span className="appt-left">
-        <span className="doctor-name" style={{ fontWeight: 600 }}>{doctorName}</span>
+        <span className="doctor-name">{doctorName}</span>
         {specialtyName && <span className="specialty-name text-muted" style={{ fontSize: "11px" }}> · {specialtyName}</span>}
       </span>
     </div>

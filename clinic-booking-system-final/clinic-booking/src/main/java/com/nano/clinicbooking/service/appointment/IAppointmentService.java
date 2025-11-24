@@ -28,6 +28,7 @@ public interface IAppointmentService {
     List<AppointmentDto> getAppointmentsByStatus(String status);
 
     AppointmentDto changeStatus(Long id, AppointmentStatus newStatus, Long actorUserId);
+    AppointmentDto changeStatus(Long id, AppointmentStatus newStatus, Long actorUserId, com.nano.clinicbooking.enums.CancelReason cancelReason);
 
     List<AppointmentDto> getAppointmentsByDoctorAndStatus(Long doctorId, AppointmentStatus status);
 
@@ -35,6 +36,8 @@ public interface IAppointmentService {
     List<AppointmentDto> getAppointmentsByShiftAndStatuses(Long shiftId, List<AppointmentStatus> statuses);
 
     List<AppointmentDto> getAppointmentsByPatientAndStatuses(Long patientId, List<AppointmentStatus> statuses);
+
+    List<AppointmentDto> getAppointmentsByPatientAndStatusesFromDate(Long patientId, List<AppointmentStatus> statuses, LocalDate fromDate);
 
     @Transactional
     AppointmentDto rescheduleAppointment(Long appointmentId, Long newShiftId);

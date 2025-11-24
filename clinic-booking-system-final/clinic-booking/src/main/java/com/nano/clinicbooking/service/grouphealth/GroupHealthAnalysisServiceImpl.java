@@ -92,6 +92,13 @@ public class GroupHealthAnalysisServiceImpl implements GroupHealthAnalysisServic
                         usage = (double) booked / max; // 0.0 = rảnh, 1.0 = full
                     }
 
+                    // ✅ Chỉ hiển thị shift có usage = 0.0 (rảnh hoàn toàn)
+                    if (usage != 0.0) {
+                        log.info("⏭️ Bỏ qua shift {} - usage={} (chỉ hiển thị shift rảnh hoàn toàn)",
+                                shift.getId(), usage);
+                        continue;
+                    }
+
                     suggestions.add(DoctorSuggestionDto.builder()
                             .doctorId(doctor.getId())
                             .doctorName(doctor.getFullName())

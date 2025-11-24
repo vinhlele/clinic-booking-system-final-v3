@@ -10,7 +10,7 @@ export default function Paging({ total, page, pageSize, onChange }: PagingProps)
   const start = Math.max(1, page - 2);
   const end = Math.min(pages, start + 4);
   const nums: number[] = [];
-  for (let i = start; i <= end; i++) nums.push(i);
+  for (let i = start; i <= end -1; i++) nums.push(i);
 
   return (
     <div className="paging">

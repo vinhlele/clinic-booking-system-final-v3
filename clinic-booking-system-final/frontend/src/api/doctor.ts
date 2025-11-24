@@ -180,3 +180,62 @@ export async function updateDoctor(id: number, payload: UpdateDoctorPayload): Pr
   const res = await http.put(`/admin/update-doctor/${id}`, payload);
   return normalizeDoctor(pickObject(res.data));
 }
+
+// ====== Doctor My Statistics ======
+export type TrendPoint = {
+  label: string;
+  fromDate: string;
+  toDate: string;
+  totalAppointments: number;
+  completedAppointments: number;
+  canceledAppointments: number;
+  noShowAppointments: number;
+};
+
+export type MyStatisticsResponse = {
+  periodType: 'WEEK' | 'MONTH' | 'QUARTER' | 'YEAR';
+  year: number | null;
+  month: number | null;
+  quarter: number | null;
+  week: number | null;
+  selectedDate: string | null;
+  fromDate: string;
+  toDate: string;
+  totalAppointments: number;
+  completedAppointments: number;
+  canceledAppointments: number;
+  noShowAppointments: number;
+  uniquePatients: number;
+  newPatientsCount: number;
+  returningPatientsCount: number;
+  trend: TrendPoint[];
+};
+
+export async function fetchMyStatistics(
+  periodType: 'WEEK' | 'MONTH' | 'QUARTER' | 'YEAR',
+  year?: number,
+  month?: number,
+  quarter?: number,
+  date?: string
+): Promise<MyStatisticsResponse> {
+  const params = new URLSearchParams({
+    periodType,
+  });
+  
+  if (periodType === 'WEEK' && date) {
+    params.append('date', date);
+  } else {
+    if (year !== undefined) {
+      params.append('year', year.toString());
+    }
+    if (periodType === 'MONTH' && month !== undefined) {
+      params.append('month', month.toString());
+    }
+    if (periodType === 'QUARTER' && quarter !== undefined) {
+      params.append('quarter', quarter.toString());
+    }
+  }
+
+  const res = await http.get(`/doctor/statistics/me?${params.toString()}`);
+  return res.data;
+}

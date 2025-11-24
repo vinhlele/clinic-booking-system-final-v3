@@ -207,9 +207,11 @@ export default function Step2DateTime() {
       try {
         const data = await fetchShiftsByDoctorAndDate(state.doctorId!, state.dateISO);
         if (!on) return;
+        // ✅ Chỉ lấy shift có status = ACTIVE
+        const activeShifts = data.filter((s) => s.status === "ACTIVE");
         // Lưu shift data gốc để lấy maxPatients
-        setOriginalShifts(data);
-        const normalized = data.map(normalizeShift);
+        setOriginalShifts(activeShifts);
+        const normalized = activeShifts.map(normalizeShift);
         // Filter shifts based on current time (only allow shifts after current time for today)
         const bookableShifts = normalized.filter((s) => isShiftBookable(s, state.dateISO!));
         setShifts(bookableShifts);

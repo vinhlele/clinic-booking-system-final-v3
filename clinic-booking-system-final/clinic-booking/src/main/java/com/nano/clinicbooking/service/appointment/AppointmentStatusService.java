@@ -3,15 +3,19 @@ package com.nano.clinicbooking.service.appointment;
 import com.nano.clinicbooking.dto.response.AppointmentDto;
 import com.nano.clinicbooking.enums.AppointmentStatus;
 import com.nano.clinicbooking.enums.AppointmentType;
+import com.nano.clinicbooking.enums.CancelReason;
 import com.nano.clinicbooking.enums.SlotStatus;
+import com.nano.clinicbooking.enums.ShiftStatus;
 import com.nano.clinicbooking.exception.ResourceNotFoundException;
 import com.nano.clinicbooking.mapper.AppointmentMapper;
 import com.nano.clinicbooking.model.Appointment;
+import com.nano.clinicbooking.model.DoctorShift;
 import com.nano.clinicbooking.model.User;
 import com.nano.clinicbooking.repository.shiftSlot.ShiftSlotRepository;
 import com.nano.clinicbooking.repository.appointment.AppointmentRepository;
 import com.nano.clinicbooking.repository.prescription.PrescriptionRepository;
 import com.nano.clinicbooking.repository.search_user.UserRepository;
+import com.nano.clinicbooking.repository.doctor.DoctorShiftRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
@@ -35,9 +39,15 @@ public class AppointmentStatusService {
     private final PrescriptionRepository prescriptionRepo;
     private final AppointmentMapper appointmentMapper;
     private final SimpMessagingTemplate messagingTemplate;
+    private final DoctorShiftRepository shiftRepo;
 
     @Transactional
     public AppointmentDto changeStatus(Long appointmentId, AppointmentStatus newStatus, Long actorUserId) {
+        return changeStatus(appointmentId, newStatus, actorUserId, null);
+    }
+
+    @Transactional
+    public AppointmentDto changeStatus(Long appointmentId, AppointmentStatus newStatus, Long actorUserId, CancelReason cancelReason) {
         Appointment appointment = appointmentRepo.findById(appointmentId)
                 .orElseThrow(() -> new ResourceNotFoundException("Appointment not found"));
 
@@ -49,7 +59,7 @@ public class AppointmentStatusService {
             case CHECKED_IN -> handleCheckIn(appointment);
             case IN_PROGRESS -> handleInProgress(appointment);
             case COMPLETED -> handleComplete(appointment);
-            case CANCELLED -> handleCancel(appointment, actorUserId);
+            case CANCELLED -> handleCancel(appointment, actorUserId, cancelReason);
             case RESCHEDULED -> appointment.setStatus(AppointmentStatus.RESCHEDULED);
             default -> throw new IllegalStateException("Unsupported status");
         }
@@ -137,6 +147,7 @@ public class AppointmentStatusService {
 //            throw new IllegalStateException("Appointment must have a prescription before completion");
 
         appointment.setStatus(AppointmentStatus.COMPLETED);
+        appointment.setActualEndTime(LocalTime.now()); // Cập nhật thời gian kết thúc thực tế
 
         Optional.ofNullable(appointment.getSlot()).ifPresent(slot -> {
             slot.setStatus(SlotStatus.AVAILABLE);
@@ -146,7 +157,7 @@ public class AppointmentStatusService {
         });
     }
 
-    private void handleCancel(Appointment appointment, Long actorUserId) {
+    private void handleCancel(Appointment appointment, Long actorUserId, CancelReason cancelReason) {
         // 1) Không cho hủy lịch đã hoàn tất
         if (appointment.getStatus() == AppointmentStatus.COMPLETED) {
             throw new IllegalStateException("Completed appointments cannot be cancelled");
@@ -161,7 +172,20 @@ public class AppointmentStatusService {
             }
         }
 
-        // 3) Chặn hủy nếu còn < 48h trước giờ hẹn (chỉ áp dụng cho Patient, không áp dụng cho Receptionist)
+        // 3) Xác định cancelReason
+        if (cancelReason == null) {
+            // Nếu không có cancelReason được truyền vào:
+            // - Patient tự hủy: PATIENT_SELF
+            // - Receptionist hủy: mặc định là CLINIC_REQUEST (nhưng nên yêu cầu chọn)
+            if (isReceptionist) {
+                throw new IllegalStateException("Receptionist must specify cancel reason");
+            } else {
+                cancelReason = CancelReason.PATIENT_SELF;
+            }
+        }
+        appointment.setCancelReason(cancelReason);
+
+        // 4) Chặn hủy nếu còn < 48h trước giờ hẹn (chỉ áp dụng cho Patient, không áp dụng cho Receptionist)
         if (!isReceptionist) {
             if (appointment.getAppointmentDate() != null && appointment.getAppointmentTime() != null) {
                 LocalDateTime now = LocalDateTime.now();
@@ -178,9 +202,13 @@ public class AppointmentStatusService {
             }
         }
 
-        // 4) ĐẾM TRƯỚC KHI SET CANCELLED (để tránh JPA flush làm đếm lệch)
-        // Lưu ý: Chỉ đếm và khóa tài khoản khi Patient tự hủy, không áp dụng khi Receptionist hủy
-        if (!isReceptionist && appointment.getPatient() != null) {
+        // 5) ĐẾM TRƯỚC KHI SET CANCELLED (để tránh JPA flush làm đếm lệch)
+        // Chỉ đếm và khóa tài khoản khi:
+        // - Patient tự hủy (PATIENT_SELF)
+        // - Receptionist hủy với lý do PATIENT_REQUEST (bệnh nhân yêu cầu, tính vào số lần hủy)
+        boolean shouldCountAsPatientCancel = !isReceptionist || cancelReason == CancelReason.PATIENT_REQUEST;
+        
+        if (shouldCountAsPatientCancel && appointment.getPatient() != null) {
             Long patientId = appointment.getPatient().getId();
 
             long existingCancels = appointmentRepo.countByPatientIdAndStatus(
@@ -196,15 +224,31 @@ public class AppointmentStatusService {
             }
         }
 
-        // 5) Set trạng thái hủy (đặt SAU khi đếm)
+        // 6) Set trạng thái hủy (đặt SAU khi đếm)
         appointment.setStatus(AppointmentStatus.CANCELLED);
 
-        // 6) Trả slot về AVAILABLE
+        // 7) Trả slot về AVAILABLE
         Optional.ofNullable(appointment.getSlot()).ifPresent(slot -> {
             slot.setStatus(SlotStatus.AVAILABLE);
             slot.setAppointment(null);
             slotRepo.save(slot);
             appointment.setSlot(null);
+
+            // ✅ Nếu shift đang UNAVAILABLE và có slot available → chuyển về ACTIVE
+            if (appointment.getShift() != null) {
+                DoctorShift shift = appointment.getShift();
+                if (shift.getStatus() == ShiftStatus.UNAVAILABLE) {
+                    // Kiểm tra xem còn slot available không
+                    long availableSlotsCount = shift.getSlots().stream()
+                            .filter(s -> s.getStatus() == SlotStatus.AVAILABLE)
+                            .count();
+                    
+                    if (availableSlotsCount > 0) {
+                        shift.setStatus(ShiftStatus.ACTIVE);
+                        shiftRepo.save(shift);
+                    }
+                }
+            }
         });
     }
 

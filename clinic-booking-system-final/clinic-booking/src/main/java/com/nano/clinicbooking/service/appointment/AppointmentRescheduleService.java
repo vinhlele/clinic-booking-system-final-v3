@@ -3,6 +3,7 @@ package com.nano.clinicbooking.service.appointment;
 import com.nano.clinicbooking.dto.response.AppointmentDto;
 import com.nano.clinicbooking.enums.AppointmentStatus;
 import com.nano.clinicbooking.enums.SlotStatus;
+import com.nano.clinicbooking.enums.ShiftStatus;
 import com.nano.clinicbooking.exception.ResourceNotFoundException;
 import com.nano.clinicbooking.mapper.AppointmentMapper;
 import com.nano.clinicbooking.model.Appointment;
@@ -11,6 +12,7 @@ import com.nano.clinicbooking.model.ShiftSlot;
 import com.nano.clinicbooking.repository.appointment.AppointmentRepository;
 import com.nano.clinicbooking.repository.doctor.DoctorShiftRepository;
 import com.nano.clinicbooking.repository.grouphealth.GroupHealthAssignmentRepository;
+import com.nano.clinicbooking.model.groupheath.GroupHealthAssignment;
 import com.nano.clinicbooking.repository.shiftSlot.ShiftSlotRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -41,12 +43,46 @@ public class AppointmentRescheduleService {
                 .orElseThrow(() -> new ResourceNotFoundException("Shift not found"));
 
         // ✅ Giải phóng slot cũ
+        DoctorShift oldShift = appointment.getShift();
         if (appointment.getSlot() != null) {
             ShiftSlot oldSlot = appointment.getSlot();
             appointment.setSlot(null); // Set null trước
             oldSlot.setStatus(SlotStatus.AVAILABLE);
             oldSlot.setAppointment(null);
             slotRepo.save(oldSlot);
+
+            // ✅ Nếu shift cũ đang UNAVAILABLE và có slot available → chuyển về ACTIVE
+            if (oldShift != null && oldShift.getStatus() == ShiftStatus.UNAVAILABLE) {
+                List<ShiftSlot> oldShiftSlots = slotRepo.findByShiftIdOrderBySlotNumberAsc(oldShift.getId());
+                long availableSlotsCount = oldShiftSlots.stream()
+                        .filter(s -> s.getStatus() == SlotStatus.AVAILABLE)
+                        .count();
+                
+                if (availableSlotsCount > 0) {
+                    oldShift.setStatus(ShiftStatus.ACTIVE);
+                    shiftRepo.save(oldShift);
+                }
+            }
+        }
+
+        // ✅ Kiểm tra shift status: chỉ cho reschedule nếu ACTIVE
+        if (newShift.getStatus() != ShiftStatus.ACTIVE) {
+            String statusMessage = switch (newShift.getStatus()) {
+                case UNAVAILABLE -> "Tất cả slot trong ca đã được đặt";
+                case BOOKED -> "Ca khám này đã được phân công cho khám nhóm";
+                case CANCELLED -> "Ca khám này đã bị hủy";
+                default -> "Ca khám không khả dụng";
+            };
+            throw new IllegalStateException("❌ " + statusMessage + ". Vui lòng chọn ca khác.");
+        }
+
+        // ✅ Kiểm tra xem shift mới có bị block bởi Group Health Assignment không
+        List<GroupHealthAssignment> groupHealthAssignments = groupHealthAssignmentRepository.findByShiftId(newShiftId);
+        if (!groupHealthAssignments.isEmpty()) {
+            throw new IllegalStateException(
+                    "❌ Ca khám mới đã được phân công cho khám nhóm. " +
+                            "Vui lòng chọn ca khác."
+            );
         }
 
         // ✅ Tìm slot mới AVAILABLE (chưa có appointment)
@@ -99,6 +135,18 @@ public class AppointmentRescheduleService {
         appointment.setStatus(AppointmentStatus.RESCHEDULED);
 
         appointmentRepo.save(appointment);
+
+        // ✅ Kiểm tra nếu tất cả slot đã được booked → chuyển shift sang UNAVAILABLE
+        List<ShiftSlot> allSlots = slotRepo.findByShiftIdOrderBySlotNumberAsc(newShift.getId());
+        long bookedSlotsCount = allSlots.stream()
+                .filter(s -> s.getStatus() == SlotStatus.BOOKED)
+                .count();
+        
+        if (bookedSlotsCount == allSlots.size() && newShift.getStatus() == ShiftStatus.ACTIVE) {
+            newShift.setStatus(ShiftStatus.UNAVAILABLE);
+            shiftRepo.save(newShift);
+        }
+
         return appointmentMapper.toDto(appointment);
     }
 }

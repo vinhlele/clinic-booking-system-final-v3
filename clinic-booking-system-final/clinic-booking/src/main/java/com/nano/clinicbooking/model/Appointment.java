@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.nano.clinicbooking.enums.AppointmentStatus;
 import com.nano.clinicbooking.enums.AppointmentType;
+import com.nano.clinicbooking.enums.CancelReason;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
@@ -92,6 +93,10 @@ public class Appointment {
     @Column(length = 2000)
     private String meetingUrl; // Link Jitsi hoặc link thanh toán
     private String joinCode;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "cancel_reason", length = 20)
+    private CancelReason cancelReason; // Lý do hủy lịch hẹn
 
     // ✅ Sinh mã duy nhất theo prefix (ONL/OFF) và UUID
     public void generateAppointmentNo(AppointmentType type) {

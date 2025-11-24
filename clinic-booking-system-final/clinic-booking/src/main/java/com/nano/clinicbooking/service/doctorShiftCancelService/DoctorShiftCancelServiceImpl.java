@@ -6,6 +6,7 @@ import com.nano.clinicbooking.exception.ResourceNotFoundException;
 import com.nano.clinicbooking.model.Doctor;
 import com.nano.clinicbooking.model.DoctorShift;
 import com.nano.clinicbooking.model.ShiftCancelRequest;
+import com.nano.clinicbooking.repository.appointment.AppointmentRepository;
 import com.nano.clinicbooking.repository.doctor.DoctorRepository;
 import com.nano.clinicbooking.repository.doctor.DoctorShiftRepository;
 import com.nano.clinicbooking.repository.shiftSlot.ShiftCancelRequestRepository;
@@ -13,6 +14,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 @Service
@@ -22,6 +24,7 @@ public class DoctorShiftCancelServiceImpl implements DoctorShiftCancelService {
     private final DoctorRepository doctorRepository;
     private final DoctorShiftRepository shiftRepository;
     private final ShiftCancelRequestRepository cancelRequestRepository;
+    private final AppointmentRepository appointmentRepository;
 
     @Override
     @Transactional
@@ -40,7 +43,19 @@ public class DoctorShiftCancelServiceImpl implements DoctorShiftCancelService {
             throw new IllegalStateException("Ca làm này không thuộc về bác sĩ hiện tại!");
         }
 
-        // 4. Tránh gửi trùng
+        // 4. Kiểm tra ngày: chỉ được hủy ca từ ngày hiện tại trở về sau
+        LocalDate today = LocalDate.now();
+        if (shift.getDate().isBefore(today)) {
+            throw new IllegalStateException("Không thể hủy ca làm việc trong quá khứ!");
+        }
+
+        // 5. Kiểm tra appointments: không có appointment mới được phép hủy
+        long appointmentCount = appointmentRepository.countByShiftId(shiftId);
+        if (appointmentCount > 0) {
+            throw new IllegalStateException("Không thể hủy ca làm việc đã có lịch hẹn! (Số lịch hẹn: " + appointmentCount + ")");
+        }
+
+        // 6. Tránh gửi trùng
         if (cancelRequestRepository.existsByShiftIdAndStatus(shiftId, ShiftCancelStatus.PENDING)) {
             throw new IllegalStateException("Ca làm này đã có yêu cầu hủy đang chờ duyệt!");
         }

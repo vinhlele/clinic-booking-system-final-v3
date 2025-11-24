@@ -29,6 +29,7 @@ export type DoctorShift = {
   start_time?: string;
   end_time?: string;
   slots?: DoctorShiftSlot[];
+  status?: string; // ACTIVE, UNAVAILABLE, BOOKED, CANCELLED
 };
 
 export type AdminShift = {
@@ -95,4 +96,14 @@ export async function fetchShiftsByDoctorAndDate(doctorId: number | string, date
 export async function fetchAllShiftsByDate(dateISO: string): Promise<DoctorShift[]> {
   const res = await http.get(`/shifts/by-date?date=${encodeURIComponent(dateISO)}`);
   return pickArray<DoctorShift>(res.data);
+}
+
+/** POST /doctor/shifts/{shiftId}/cancel-request - Yêu cầu hủy ca làm việc */
+export type CancelShiftRequest = {
+  reason: string;
+};
+
+export async function cancelShift(shiftId: number, reason: string): Promise<{ shiftId: number; reason: string }> {
+  const res = await http.post(`/doctor/shifts/${shiftId}/cancel-request`, { reason });
+  return pickObject(res.data);
 }

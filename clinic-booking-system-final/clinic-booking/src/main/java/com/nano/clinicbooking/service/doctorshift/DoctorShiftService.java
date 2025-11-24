@@ -130,6 +130,7 @@ public class DoctorShiftService implements IDoctorShiftService {
             dto.setEndTime(shift.getEndTime());
             dto.setMaxPatients(shift.getMaxPatients());
             dto.setNote(shift.getNote());
+            dto.setStatus(shift.getStatus()); // ✅ Set status từ entity
 
             // ✅ Gắn danh sách slot và appointment
             dto.setSlots(shift.getSlots().stream().map(slot -> {

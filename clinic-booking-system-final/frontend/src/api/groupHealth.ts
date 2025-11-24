@@ -254,8 +254,8 @@ export async function uploadGroupHealthRequest(
 }
 
 export function downloadTemplateFile(): void {
-  // Create CSV template
-  const csvContent = "Họ và tên,Gmail,Số điện thoại\nNguyễn Văn A,nguyenvana@example.com,0901234567\nTrần Thị B,tranthib@example.com,0912345678";
+  // Create CSV template with new columns: Năm sinh, Giới tính
+  const csvContent = "Họ và tên,Gmail,Số điện thoại,Năm sinh,Giới tính\nNguyễn Văn A,nguyenvana@example.com,0901234567,1990,Nam\nTrần Thị B,tranthib@example.com,0912345678,1985,Nữ";
   const blob = new Blob(["\uFEFF" + csvContent], { type: "text/csv;charset=utf-8;" });
   const link = document.createElement("a");
   const url = URL.createObjectURL(blob);

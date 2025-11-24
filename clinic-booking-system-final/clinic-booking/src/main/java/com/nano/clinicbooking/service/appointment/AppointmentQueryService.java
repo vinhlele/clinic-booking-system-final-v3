@@ -73,6 +73,12 @@ public class AppointmentQueryService {
     }
 
     @Transactional(readOnly = true)
+    public List<AppointmentDto> getAppointmentsByPatientAndStatusesFromDate(Long patientId, List<AppointmentStatus> statuses, LocalDate fromDate) {
+        return appointmentRepo.findByPatientIdAndStatusInAndAppointmentDateGreaterThanEqual(patientId, statuses, fromDate)
+                .stream().map(appointmentMapper::toDto).toList();
+    }
+
+    @Transactional(readOnly = true)
     public List<AppointmentDto> getAppointmentsByDate(LocalDate date) {
         return appointmentRepo.findByAppointmentDate(date)
                 .stream().map(appointmentMapper::toDto).toList();

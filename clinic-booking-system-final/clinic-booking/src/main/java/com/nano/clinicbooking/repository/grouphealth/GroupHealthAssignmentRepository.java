@@ -24,4 +24,8 @@ public interface GroupHealthAssignmentRepository extends JpaRepository<GroupHeal
 
     @EntityGraph(attributePaths = {"request", "specialty", "shift", "doctor"})
     List<GroupHealthAssignment> findByRequestIdAndDoctorIdAndPartIndex(Long requestId, Long doctorId, Integer partIndex);
+
+    // ✅ Tìm các GroupHealthAssignment theo shiftId (để kiểm tra slot có bị block bởi group health không)
+    @EntityGraph(attributePaths = {"request", "specialty", "shift", "doctor"})
+    List<GroupHealthAssignment> findByShiftId(Long shiftId);
 }

@@ -1,14 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Alert, Spinner, Button } from "react-bootstrap";
+import { Alert, Spinner, Button, Card, Row, Col } from "react-bootstrap";
 import { Link, useSearchParams } from "react-router-dom";
 import { statusLabel, type UiStatus } from "../../components/appointment/AppointmentStatus";
-import { fetchMyUpcomingAppointments, type Appointment, checkinAppointment } from "../../api/appointment";
+import { fetchMyUpcomingAppointments, type Appointment, checkinAppointment, cancelAppointment } from "../../api/appointment";
 import { http } from "../../api/http";
+import Swal from "sweetalert2";
+import Paging from "../../components/common/Paging";
 
-type GroupedAppointments = Record<UiStatus, Appointment[]>;
 type ChipTone = "blue" | "green" | "purple" | "red";
-
-const statusOrder: UiStatus[] = ["PENDING_CONFIRM", "CONFIRMED", "CHECK_IN"];
 
 const STATUS_META: Partial<
   Record<
@@ -51,7 +50,10 @@ export default function PatientAppointments() {
   const [error, setError] = useState<string | null>(null);
   const [processingPayment, setProcessingPayment] = useState<string | null>(null);
   const [joiningMeeting, setJoiningMeeting] = useState<number | null>(null);
+  const [cancelingAppointment, setCancelingAppointment] = useState<number | null>(null);
   const [searchParams, setSearchParams] = useSearchParams();
+  const [currentPages, setCurrentPages] = useState<Partial<Record<UiStatus, number>>>({});
+  const itemsPerPage = 9; // 3 rows x 3 columns = 9 items per page
 
   const loadAppointments = useCallback(async () => {
     try {
@@ -98,14 +100,48 @@ export default function PatientAppointments() {
     }
   }, [searchParams, setSearchParams]);
 
-  const grouped: GroupedAppointments = useMemo(() => {
-    return appointments.reduce<GroupedAppointments>((acc, item) => {
-      const key = item.status;
-      if (!acc[key]) acc[key] = [];
-      acc[key].push(item);
-      return acc;
-    }, {} as GroupedAppointments);
+  // Group appointments by status và sort
+  const groupedAppointments = useMemo(() => {
+    const grouped: Record<UiStatus, Appointment[]> = {} as Record<UiStatus, Appointment[]>;
+    
+    appointments.forEach((item) => {
+      if (!grouped[item.status]) {
+        grouped[item.status] = [];
+      }
+      grouped[item.status].push(item);
+    });
+
+    // Sort mỗi group theo date và time
+    Object.keys(grouped).forEach((status) => {
+      grouped[status as UiStatus].sort((a, b) => {
+        if (a.appointmentDate && b.appointmentDate) {
+          const dateCompare = a.appointmentDate.localeCompare(b.appointmentDate);
+          if (dateCompare !== 0) return dateCompare;
+          if (a.appointmentTime && b.appointmentTime) {
+            return a.appointmentTime.localeCompare(b.appointmentTime);
+          }
+        }
+        return 0;
+      });
+    });
+
+    return grouped;
   }, [appointments]);
+
+  // Thứ tự hiển thị status
+  const statusOrder: UiStatus[] = ["CONFIRMED", "PENDING_CONFIRM", "CHECK_IN"];
+
+  // Pagination cho mỗi status group
+  const getPaginatedAppointments = (appointmentList: Appointment[], page: number, pageSize: number) => {
+    const totalPages = Math.ceil(appointmentList.length / pageSize);
+    const startIndex = (page - 1) * pageSize;
+    const endIndex = startIndex + pageSize;
+    return {
+      items: appointmentList.slice(startIndex, endIndex),
+      totalPages,
+      currentPage: page,
+    };
+  };
 
   const formatStatusInfo = (status: UiStatus) => {
     const meta = STATUS_META[status];
@@ -127,12 +163,6 @@ export default function PatientAppointments() {
     };
   };
 
-  const getPatientsLabel = (appointment: Appointment) => {
-    if (appointment.patients?.length) {
-      return appointment.patients.map((p) => p.fullName || "").filter(Boolean).join(", ");
-    }
-    return appointment.patientName || "—";
-  };
 
   const formatDate = (value?: string) => {
     if (!value) return "—";
@@ -196,6 +226,114 @@ export default function PatientAppointments() {
     }
   };
 
+  // Kiểm tra xem appointment có thể hủy không
+  const canCancelAppointment = (appointment: Appointment): boolean => {
+    // Chỉ cho phép hủy các appointment có status PENDING_CONFIRM hoặc CONFIRMED
+    if (appointment.status !== "PENDING_CONFIRM" && appointment.status !== "CONFIRMED") {
+      return false;
+    }
+
+    // Kiểm tra xem còn > 48h trước giờ hẹn không
+    if (appointment.appointmentDate && appointment.appointmentTime) {
+      try {
+        const appointmentDateTime = new Date(`${appointment.appointmentDate}T${appointment.appointmentTime}`);
+        const now = new Date();
+        const hoursUntilAppt = (appointmentDateTime.getTime() - now.getTime()) / (1000 * 60 * 60);
+        
+        if (hoursUntilAppt < 48) {
+          return false;
+        }
+      } catch (err) {
+        // Nếu không parse được date/time, không cho hủy
+        return false;
+      }
+    }
+
+    return true;
+  };
+
+  const handleCancelAppointment = async (appointment: Appointment) => {
+    // Confirmation dialog với cảnh báo rõ ràng
+    const result = await Swal.fire({
+      title: '⚠️ Cảnh báo: Hủy lịch hẹn',
+      html: `
+        <div class="text-start">
+          <p class="mb-3"><strong>Bạn có chắc chắn muốn hủy lịch hẹn này?</strong></p>
+          <div class="border rounded p-3 mb-3 bg-light">
+            <p class="mb-1"><strong>Ngày:</strong> ${formatDate(appointment.appointmentDate)}</p>
+            <p class="mb-1"><strong>Giờ:</strong> ${formatTime(appointment.appointmentTime)}</p>
+            <p class="mb-0"><strong>Bác sĩ:</strong> ${appointment.doctorName || "—"}</p>
+          </div>
+          <div class="alert alert-warning mb-0" style="font-size: 0.9rem;">
+            <strong>⚠️ Lưu ý quan trọng:</strong>
+            <ul class="mb-0 mt-2" style="padding-left: 1.2rem;">
+              <li>Bạn chỉ có thể hủy lịch hẹn trước <strong>48 giờ</strong> so với giờ hẹn.</li>
+              <li>Nếu hủy quá <strong>3 lần</strong>, tài khoản của bạn sẽ bị <strong>khóa vĩnh viễn</strong>.</li>
+              <li>Vui lòng cân nhắc kỹ trước khi hủy lịch hẹn.</li>
+            </ul>
+          </div>
+        </div>
+      `,
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#d33',
+      cancelButtonColor: '#3085d6',
+      confirmButtonText: 'Có, tôi chắc chắn muốn hủy',
+      cancelButtonText: 'Không, giữ lại lịch hẹn',
+      reverseButtons: true,
+      width: '600px',
+    });
+
+    if (!result.isConfirmed) {
+      return;
+    }
+
+    setCancelingAppointment(appointment.id);
+    setError(null);
+
+    try {
+      // Patient tự hủy: gán PATIENT_SELF
+      const res = await cancelAppointment(appointment.id, "PATIENT_SELF");
+      if (res.ok) {
+        await Swal.fire({
+          title: 'Đã hủy lịch hẹn',
+          text: 'Lịch hẹn của bạn đã được hủy thành công.',
+          icon: 'success',
+          confirmButtonText: 'OK',
+        });
+        // Reload appointments
+        await loadAppointments();
+      } else {
+        // Parse error message từ backend
+        let errorMessage = res.error || "Không thể hủy lịch hẹn. Vui lòng thử lại.";
+        
+        // Xử lý các error messages cụ thể
+        if (errorMessage.includes("48 hours")) {
+          errorMessage = "Không thể hủy lịch hẹn trong vòng 48 giờ trước giờ hẹn. Vui lòng liên hệ phòng khám để được hỗ trợ.";
+        } else if (errorMessage.includes("Completed")) {
+          errorMessage = "Không thể hủy lịch hẹn đã hoàn thành.";
+        }
+
+        await Swal.fire({
+          title: 'Không thể hủy lịch hẹn',
+          text: errorMessage,
+          icon: 'error',
+          confirmButtonText: 'OK',
+        });
+      }
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Không thể hủy lịch hẹn. Vui lòng thử lại.";
+      await Swal.fire({
+        title: 'Lỗi',
+        text: message,
+        icon: 'error',
+        confirmButtonText: 'OK',
+      });
+    } finally {
+      setCancelingAppointment(null);
+    }
+  };
+
   return (
     <div className="patient-page">
       <header className="patient-header">
@@ -232,110 +370,193 @@ export default function PatientAppointments() {
           </div>
         ) : (
           statusOrder.map((status) => {
-            const list = grouped[status] ?? [];
-            if (!list.length) return null;
+            const statusAppointments = groupedAppointments[status] || [];
+            if (statusAppointments.length === 0) return null;
+
             const info = formatStatusInfo(status);
+            const currentPage = currentPages[status] || 1;
+            const { items: paginatedItems, totalPages } = getPaginatedAppointments(
+              statusAppointments,
+              currentPage,
+              itemsPerPage
+            );
+
             return (
-              <div key={status} className="patient-card">
-                <div className="patient-card__header">
+              <Card key={status} className="patient-card mb-4">
+                <Card.Header 
+                  className="d-flex justify-content-between align-items-center"
+                  style={{
+                    backgroundColor: info.tone === 'blue' ? '#e7f1ff' : 
+                                   info.tone === 'green' ? '#d1e7dd' : 
+                                   '#e2d9f3',
+                    borderBottom: `3px solid ${
+                      info.tone === 'blue' ? '#0d6efd' : 
+                      info.tone === 'green' ? '#198754' : 
+                      '#6f42c1'
+                    }`
+                  }}
+                >
                   <div>
-                    <h2 className="patient-card__title mb-0">{info.title}</h2>
-                    {info.description && <p className="patient-card__subtitle">{info.description}</p>}
+                    <h5 className="mb-1 fw-bold">{info.title}</h5>
+                    {info.description && (
+                      <small className="text-muted">{info.description}</small>
+                    )}
                   </div>
-                  <div className={`patient-status-chip tone-${info.tone}`}>
-                    <span className="patient-status-chip__dot" />
-                    {info.badge}
-                  </div>
-                </div>
-                <div className="patient-appointment-list">
-                  {list.map((item) => (
-                    <div key={item.id} className="patient-appointment-item">
-                      <div className="d-flex justify-content-between align-items-start mb-2">
-                        <div className="patient-appointment-title">
-                          {item.reason?.trim() || info.defaultReason || "Khám định kỳ"}
-                        </div>
-                        {item.type && (
-                          <span className={`badge ${item.type === "ONLINE" ? "bg-info" : "bg-secondary"}`}>
-                            {item.type === "ONLINE" ? "Online" : "Offline"}
-                          </span>
-                        )}
-                      </div>
-                      <div className="patient-appointment-grid">
-                        <div className="patient-appointment-field">
-                          <span className="patient-appointment-label">Ngày</span>
-                          <span className="patient-appointment-value">{formatDate(item.appointmentDate)}</span>
-                        </div>
-                        <div className="patient-appointment-field">
-                          <span className="patient-appointment-label">Giờ</span>
-                          <span className="patient-appointment-value">{formatTime(item.appointmentTime)}</span>
-                        </div>
-                        <div className="patient-appointment-field">
-                          <span className="patient-appointment-label">Bác sĩ</span>
-                          <span className="patient-appointment-value">{item.doctorName || "—"}</span>
-                        </div>
-                        <div className="patient-appointment-field">
-                          <span className="patient-appointment-label">Bệnh nhân</span>
-                          <span className="patient-appointment-value">{getPatientsLabel(item)}</span>
-                        </div>
-                        <div className="patient-appointment-field">
-                          <span className="patient-appointment-label">Chuyên khoa</span>
-                          <span className="patient-appointment-value">{item.specialtyName || "—"}</span>
-                        </div>
-                        {/* Hiển thị join code và button cho appointment ONLINE */}
-                        {item.type === "ONLINE" && item.status === "CONFIRMED" && item.joinCode && (
-                          <div className="patient-appointment-field">
-                            <span className="patient-appointment-label">Mã tham gia</span>
-                            <span className="patient-appointment-value">
-                              <code style={{ background: '#f0f0f0', padding: '4px 8px', borderRadius: '4px' }}>
-                                {item.joinCode}
-                              </code>
-                            </span>
-                          </div>
-                        )}
-                      </div>
-                      {/* Action buttons cho appointment ONLINE */}
-                      {item.type === "ONLINE" && (
-                        <div className="mt-3 d-flex gap-2">
-                          {item.status === "PENDING_CONFIRM" && item.appointmentNo && (
-                            <Button
-                              variant="primary"
-                              size="sm"
-                              onClick={() => handlePayNow(item.appointmentNo!)}
-                              disabled={processingPayment === item.appointmentNo}
-                            >
-                              {processingPayment === item.appointmentNo ? (
-                                <>
-                                  <Spinner animation="border" size="sm" className="me-2" />
-                                  Đang xử lý...
-                                </>
-                              ) : (
-                                "Thanh toán ngay"
+                  <span className={`badge bg-${info.tone === 'blue' ? 'primary' : info.tone === 'green' ? 'success' : 'info'}`}>
+                    {info.badge} ({statusAppointments.length})
+                  </span>
+                </Card.Header>
+                <Card.Body>
+                  <Row className="g-3">
+                    {paginatedItems.map((item) => (
+                      <Col key={item.id} xs={12} sm={6} lg={4}>
+                        <Card 
+                          className="h-100 shadow-sm appointment-card" 
+                          style={{ 
+                            borderLeft: `4px solid ${
+                              info.tone === 'blue' ? '#0d6efd' : 
+                              info.tone === 'green' ? '#198754' : 
+                              '#6f42c1'
+                            }`
+                          }}
+                        >
+                          <Card.Body className="d-flex flex-column p-3">
+                            {/* Header: Type badge */}
+                            {item.type && (
+                              <div className="mb-2">
+                                <span className={`badge ${item.type === "ONLINE" ? "bg-info" : "bg-secondary"}`} style={{ fontSize: '0.7rem' }}>
+                                  {item.type === "ONLINE" ? "Online" : "Offline"}
+                                </span>
+                              </div>
+                            )}
+
+                            {/* Title */}
+                            <h6 className="mb-2 fw-bold" style={{ fontSize: '0.95rem', lineHeight: '1.3' }}>
+                              {item.reason?.trim() || info.defaultReason || "Khám định kỳ"}
+                            </h6>
+
+                            {/* Info Grid - Compact */}
+                            <div className="mb-2 flex-grow-1" style={{ fontSize: '0.85rem' }}>
+                              <div className="d-flex justify-content-between mb-1">
+                                <span className="text-muted">Ngày:</span>
+                                <strong>{formatDate(item.appointmentDate)}</strong>
+                              </div>
+                              <div className="d-flex justify-content-between mb-1">
+                                <span className="text-muted">Giờ:</span>
+                                <strong>{formatTime(item.appointmentTime)}</strong>
+                              </div>
+                              <div className="d-flex justify-content-between mb-1">
+                                <span className="text-muted">Bác sĩ:</span>
+                                <strong className="text-end" style={{ maxWidth: '60%' }}>{item.doctorName || "—"}</strong>
+                              </div>
+                              {item.specialtyName && (
+                                <div className="d-flex justify-content-between mb-1">
+                                  <span className="text-muted">Chuyên khoa:</span>
+                                  <strong className="text-end" style={{ maxWidth: '60%' }}>{item.specialtyName}</strong>
+                                </div>
                               )}
-                            </Button>
-                          )}
-                          {item.status === "CONFIRMED" && item.meetingUrl && (
-                            <Button
-                              variant="success"
-                              size="sm"
-                              onClick={() => handleJoinMeeting(item.id, item.meetingUrl)}
-                              disabled={joiningMeeting === item.id}
-                            >
-                              {joiningMeeting === item.id ? (
-                                <>
-                                  <Spinner animation="border" size="sm" className="me-2" />
-                                  Đang xử lý...
-                                </>
-                              ) : (
-                                "Tham gia cuộc họp"
+                              {item.type === "ONLINE" && item.status === "CONFIRMED" && item.joinCode && (
+                                <div className="mt-2 pt-2 border-top">
+                                  <small className="text-muted d-block mb-1">Mã tham gia:</small>
+                                  <code style={{ 
+                                    background: '#f0f0f0', 
+                                    padding: '3px 6px', 
+                                    borderRadius: '4px', 
+                                    fontSize: '0.8rem',
+                                    display: 'block',
+                                    textAlign: 'center',
+                                    fontWeight: 'bold'
+                                  }}>
+                                    {item.joinCode}
+                                  </code>
+                                </div>
                               )}
-                            </Button>
-                          )}
-                        </div>
-                      )}
+                            </div>
+
+                            {/* Action buttons - Compact */}
+                            <div className="d-flex gap-1 flex-wrap mt-auto pt-2 border-top">
+                              {item.type === "ONLINE" && item.status === "PENDING_CONFIRM" && item.appointmentNo && (
+                                <Button
+                                  variant="primary"
+                                  size="sm"
+                                  onClick={() => handlePayNow(item.appointmentNo!)}
+                                  disabled={processingPayment === item.appointmentNo}
+                                  className="flex-grow-1"
+                                  style={{ fontSize: '0.8rem', padding: '0.25rem 0.5rem' }}
+                                >
+                                  {processingPayment === item.appointmentNo ? (
+                                    <>
+                                      <Spinner animation="border" size="sm" className="me-1" style={{ width: '0.8rem', height: '0.8rem' }} />
+                                      <span>Đang xử lý...</span>
+                                    </>
+                                  ) : (
+                                    "Thanh toán"
+                                  )}
+                                </Button>
+                              )}
+                              {item.type === "ONLINE" && item.status === "CONFIRMED" && item.meetingUrl && (
+                                <Button
+                                  variant="success"
+                                  size="sm"
+                                  onClick={() => handleJoinMeeting(item.id, item.meetingUrl)}
+                                  disabled={joiningMeeting === item.id}
+                                  className="flex-grow-1"
+                                  style={{ fontSize: '0.8rem', padding: '0.25rem 0.5rem' }}
+                                >
+                                  {joiningMeeting === item.id ? (
+                                    <>
+                                      <Spinner animation="border" size="sm" className="me-1" style={{ width: '0.8rem', height: '0.8rem' }} />
+                                      <span>Đang xử lý...</span>
+                                    </>
+                                  ) : (
+                                    "Tham gia"
+                                  )}
+                                </Button>
+                              )}
+                              {canCancelAppointment(item) && (
+                                <Button
+                                  variant="outline-danger"
+                                  size="sm"
+                                  onClick={() => handleCancelAppointment(item)}
+                                  disabled={cancelingAppointment === item.id}
+                                  className="flex-grow-1"
+                                  style={{ fontSize: '0.8rem', padding: '0.25rem 0.5rem' }}
+                                >
+                                  {cancelingAppointment === item.id ? (
+                                    <>
+                                      <Spinner animation="border" size="sm" className="me-1" style={{ width: '0.8rem', height: '0.8rem' }} />
+                                      <span>Đang xử lý...</span>
+                                    </>
+                                  ) : (
+                                    "Hủy"
+                                  )}
+                                </Button>
+                              )}
+                            </div>
+                          </Card.Body>
+                        </Card>
+                      </Col>
+                    ))}
+                  </Row>
+
+                  {/* Pagination cho từng status group */}
+                  {totalPages > 1 && (
+                    <div className="mt-3">
+                      <Paging
+                        total={statusAppointments.length}
+                        page={currentPage}
+                        pageSize={itemsPerPage}
+                        onChange={(page) => {
+                          setCurrentPages((prev) => ({
+                            ...prev,
+                            [status]: page,
+                          }));
+                        }}
+                      />
                     </div>
-                  ))}
-                </div>
-              </div>
+                  )}
+                </Card.Body>
+              </Card>
             );
           })
         )}

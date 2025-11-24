@@ -20,12 +20,18 @@ http.interceptors.response.use(
   (res) => res,
   (err: unknown) => {
     const axiosError = err as { 
+      config?: { responseType?: string };
       response?: { 
         data?: any; 
         status?: number;
       }; 
       message?: string;
     };
+    
+    // Skip error transformation for blob responses - let caller handle it
+    if (axiosError?.config?.responseType === 'blob') {
+      return Promise.reject(err);
+    }
     
     // Extract error message từ nhiều định dạng response khác nhau
     let message = 'Đã có lỗi xảy ra';

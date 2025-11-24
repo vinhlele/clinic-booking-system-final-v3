@@ -247,10 +247,16 @@
   z-index: 2;
   border-right: 1px solid #F0F0F0;
 }
+.col-spec{
+  max-width: 100px !important;
+}
 
 /* Loading inline */
 .loading-inline {
   display: inline-flex;
   align-items: center;
   gap: 8px;
+}
+.doctor-name{
+  font-size: small;
 }

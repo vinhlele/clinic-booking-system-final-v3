@@ -70,6 +70,12 @@ public class AppointmentService implements IAppointmentService {
         return statusService.changeStatus(id, newStatus, actorUserId);
     }
 
+    @Override
+    @Transactional
+    public AppointmentDto changeStatus(Long id, AppointmentStatus newStatus, Long actorUserId, com.nano.clinicbooking.enums.CancelReason cancelReason) {
+        return statusService.changeStatus(id, newStatus, actorUserId, cancelReason);
+    }
+
     /** API cũ: Đổi ca khám **/
     @Override
     @Transactional
@@ -106,6 +112,10 @@ public class AppointmentService implements IAppointmentService {
     @Override
     public List<AppointmentDto> getAppointmentsByPatientAndStatuses(Long patientId, List<AppointmentStatus> statuses) {
         return queryService.getAppointmentsByPatientAndStatuses(patientId, statuses);
+    }
+
+    public List<AppointmentDto> getAppointmentsByPatientAndStatusesFromDate(Long patientId, List<AppointmentStatus> statuses, LocalDate fromDate) {
+        return queryService.getAppointmentsByPatientAndStatusesFromDate(patientId, statuses, fromDate);
     }
 
     @Override

@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
-import { Button, Card, Form, Spinner } from "react-bootstrap";
+import { Button, Card, Form, Spinner, Modal } from "react-bootstrap";
 import { useNavigate } from "react-router-dom";
-import { fetchMyShifts, type DoctorShift } from "../../api/shift";
+import { fetchMyShifts, type DoctorShift, cancelShift } from "../../api/shift";
 import { http } from "../../api/http";
+import Swal from "sweetalert2";
 import "../../styles/shift.css";
 
 /** ====== Constants ====== */
@@ -70,6 +71,12 @@ export default function DoctorShifts() {
 
   // Filter theo tuần: dùng 1 ngày mốc thuộc tuần đó
   const [dateStr, setDateStr] = useState<string>(toISO(new Date()));
+
+  // State cho cancel shift modal
+  const [showCancelModal, setShowCancelModal] = useState(false);
+  const [selectedShift, setSelectedShift] = useState<DoctorShift | null>(null);
+  const [cancelReason, setCancelReason] = useState("");
+  const [canceling, setCanceling] = useState(false);
 
   // Load tất cả shift của bác sĩ (để linh hoạt filter tuần ở client)
   useEffect(() => {
@@ -303,7 +310,15 @@ export default function DoctorShifts() {
                       <td key={h.iso} className="cell">
                         {it ? (
                           <div className="cell-inner">
-                            <ShiftChip shift={it} appointments={apps} />
+                            <ShiftChip 
+                              shift={it} 
+                              appointments={apps}
+                              onCancel={() => {
+                                setSelectedShift(it);
+                                setShowCancelModal(true);
+                                setCancelReason("");
+                              }}
+                            />
                           </div>
                         ) : (
                           <span className="cell-empty">—</span>
@@ -317,17 +332,143 @@ export default function DoctorShifts() {
           </table>
         </div>
       )}
+
+      {/* Cancel Shift Modal */}
+      <Modal show={showCancelModal} onHide={() => !canceling && setShowCancelModal(false)} centered>
+        <Modal.Header closeButton={!canceling}>
+          <Modal.Title>Hủy ca làm việc</Modal.Title>
+        </Modal.Header>
+        <Modal.Body>
+          {selectedShift && (
+            <>
+              <div className="mb-3">
+                <strong>Thông tin ca làm việc:</strong>
+                <ul className="mb-0 mt-2">
+                  <li>Ngày: {formatDM(parseISODate(selectedShift.date))}</li>
+                  <li>Ca: {slotLabel[selectedShift.shift]}</li>
+                  <li>Thời gian: {selectedShift.startTime?.slice(0, 5) || "—"} - {selectedShift.endTime?.slice(0, 5) || "—"}</li>
+                </ul>
+              </div>
+              <Form.Group>
+                <Form.Label>
+                  <strong>Lý do hủy <span className="text-danger">*</span></strong>
+                </Form.Label>
+                <Form.Control
+                  as="textarea"
+                  rows={4}
+                  value={cancelReason}
+                  onChange={(e) => setCancelReason(e.target.value)}
+                  placeholder="Vui lòng nhập lý do hủy ca làm việc..."
+                  disabled={canceling}
+                />
+                <Form.Text className="text-muted">
+                  Lưu ý: Chỉ có thể hủy ca làm việc từ ngày hiện tại trở về sau và không có lịch hẹn nào.
+                </Form.Text>
+              </Form.Group>
+            </>
+          )}
+        </Modal.Body>
+        <Modal.Footer>
+          <Button 
+            variant="secondary" 
+            onClick={() => setShowCancelModal(false)} 
+            disabled={canceling}
+          >
+            Hủy
+          </Button>
+          <Button 
+            variant="danger" 
+            onClick={handleCancelShift}
+            disabled={canceling || !cancelReason.trim()}
+          >
+            {canceling ? (
+              <>
+                <Spinner animation="border" size="sm" className="me-2" />
+                Đang xử lý...
+              </>
+            ) : (
+              "Xác nhận hủy"
+            )}
+          </Button>
+        </Modal.Footer>
+      </Modal>
     </div>
   );
+
+  // Handler để hủy shift
+  async function handleCancelShift() {
+    if (!selectedShift || !cancelReason.trim()) return;
+
+    setCanceling(true);
+    try {
+      await cancelShift(selectedShift.id, cancelReason.trim());
+      await Swal.fire({
+        icon: "success",
+        title: "Thành công",
+        text: "Yêu cầu hủy ca làm việc đã được gửi. Vui lòng chờ phòng khám xét duyệt.",
+        confirmButtonText: "OK",
+      });
+      setShowCancelModal(false);
+      setCancelReason("");
+      setSelectedShift(null);
+      // Reload shifts
+      setLoading(true);
+      fetchMyShifts(undefined)
+        .then(setAllItems)
+        .catch((e) => setError(String(e?.message || e)))
+        .finally(() => setLoading(false));
+    } catch (err: any) {
+      const errorMessage = err?.response?.data?.message || err?.message || "Không thể hủy ca làm việc";
+      await Swal.fire({
+        icon: "error",
+        title: "Lỗi",
+        text: errorMessage,
+        confirmButtonText: "OK",
+      });
+    } finally {
+      setCanceling(false);
+    }
+  }
 }
 
 /** ====== Small atom ====== */
-function ShiftChip({ shift, appointments }: { shift: DoctorShift; appointments: AppointmentItem[] }) {
+function ShiftChip({ 
+  shift, 
+  appointments,
+  onCancel 
+}: { 
+  shift: DoctorShift; 
+  appointments: AppointmentItem[];
+  onCancel: () => void;
+}) {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const shiftDate = parseISODate(shift.date);
+  shiftDate.setHours(0, 0, 0, 0);
+  
+  // Kiểm tra có thể hủy: không có appointments và ngày >= hôm nay
+  const canCancel = appointments.length === 0 && shiftDate >= today;
+
   return (
     <div className="shift-chip">
       <div className="shift-chip-header">
         <span className="shift-chip-badge">Đã đăng ký</span>
         <div className="shift-chip-meta">
+          {canCancel && (
+            <Button
+              variant="outline-danger"
+              size="sm"
+              className="ms-2"
+              onClick={(e) => {
+                e.stopPropagation();
+                onCancel();
+              }}
+              style={{ fontSize: "0.75rem", padding: "0.125rem 0.5rem" }}
+              title="Hủy ca làm việc"
+            >
+              Hủy
+            </Button>
+          )}
         </div>
         {shift.note && <span className="shift-chip-note">{shift.note}</span>}
       </div>

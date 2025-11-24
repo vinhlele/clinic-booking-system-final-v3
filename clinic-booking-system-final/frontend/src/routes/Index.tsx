@@ -39,6 +39,10 @@ import AdminEvents from '../pages/admin/AdminEvents';
 import AdminVouchers from '../pages/admin/AdminVouchers';
 import AdminGroupHealth from '../pages/admin/AdminGroupHealth';
 import AdminGroupHealthAnalyze from '../pages/admin/AdminGroupHealthAnalyze';
+import AdminStatistics from '../pages/admin/AdminStatistics';
+import ClinicalHistoryOverview from '../pages/admin/statistics/ClinicalHistoryOverview';
+import SpecialtyClinicalHistory from '../pages/admin/statistics/SpecialtyClinicalHistory';
+import DoctorClinicalHistory from '../pages/admin/statistics/DoctorClinicalHistory';
 //Trang doctor
 import DoctorLayout from '../components/layout/doctorlayouts/DoctorLayout';
 import DoctorDashboard from '../pages/doctor/DoctorDashboard';
@@ -47,6 +51,7 @@ import CreateShift from '../pages/doctor/CreateShift';
 import DoctorAppointment from '../pages/doctor/DoctorAppointment';
 import AddPrescription from '../pages/doctor/AddPrescription';
 import DoctorGroupHealth from '../pages/doctor/DoctorGroupHealth';
+import DoctorMyStatistics from '../pages/doctor/DoctorMyStatistics';
 //Trang receptionist
 import RecepLayout from '../components/layout/receplayouts/RecepLayout';
 import RecepShift from '../pages/receptionist/RecepShift';
@@ -127,6 +132,10 @@ export default function AppRoutes() {
             <Route path="/admin/vouchers" element={<AdminVouchers />} />
             <Route path="/admin/group-health" element={<AdminGroupHealth />} />
             <Route path="/admin/group-health/:id/analyze" element={<AdminGroupHealthAnalyze />} />
+            <Route path="/admin/statistics" element={<AdminStatistics />} />
+            <Route path="/admin/statistics/clinical-history" element={<ClinicalHistoryOverview />} />
+            <Route path="/admin/statistics/clinical-history/specialty/:specialtyId" element={<SpecialtyClinicalHistory />} />
+            <Route path="/admin/statistics/clinical-history/doctor/:doctorId" element={<DoctorClinicalHistory />} />
           </Route>
         </Route>
       </Route>
@@ -143,6 +152,7 @@ export default function AppRoutes() {
             <Route path="/doctor/appointment/:id/prescription" element={<AddPrescription />} />
             <Route path="/doctor/patients" element={<DoctorDashboard />} />
             <Route path="/doctor/group-health" element={<DoctorGroupHealth />} />
+            <Route path="/doctor/statistics" element={<DoctorMyStatistics />} />
           </Route>
         </Route>
       </Route>

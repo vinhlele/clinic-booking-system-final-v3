@@ -38,7 +38,7 @@ public class AppointmentSchedulerService {
             if (Boolean.FALSE.equals(app.getCheckedIn())
                     && app.getShift() != null
                     && app.getShift().getEndTime().isBefore(now)) {
-                app.setStatus(AppointmentStatus.CANCELLED);
+                app.setStatus(AppointmentStatus.NO_SHOW);
                 appointmentRepo.save(app);
                 System.out.println("→ Marked NO_SHOW: " + app.getId());
             }

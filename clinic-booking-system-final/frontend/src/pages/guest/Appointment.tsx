@@ -177,14 +177,17 @@ export default function Appointment() {
       setLoadingShifts(true);
       try {
         const arr = await fetchShiftsByDoctorAndDate(doctorId, date);
-        const normalized: Shift[] = (arr || []).map((raw) => {
-          const shift = raw as { id?: number; date?: string; shift?: string; shiftType?: string; startTime?: string; endTime?: string; slots?: Array<{ id?: number; startTime?: string; endTime?: string; status?: string; slotStatus?: string }> };
+        // ✅ Chỉ lấy shift có status = ACTIVE
+        const activeShifts = (arr || []).filter((s: any) => s.status === "ACTIVE");
+        const normalized: Shift[] = activeShifts.map((raw) => {
+          const shift = raw as { id?: number; date?: string; shift?: string; shiftType?: string; startTime?: string; endTime?: string; status?: string; slots?: Array<{ id?: number; startTime?: string; endTime?: string; status?: string; slotStatus?: string }> };
           return {
             id: Number(shift.id ?? 0),
             date: shift.date || "",
             shift: shift.shift || shift.shiftType || "",
             startTime: shift.startTime,
             endTime: shift.endTime,
+            status: shift.status || "ACTIVE",
             slots: Array.isArray(shift.slots) ? shift.slots.map((s) => ({
               id: Number(s.id ?? 0), 
               startTime: s.startTime || "", 
@@ -463,19 +466,23 @@ export default function Appointment() {
                       <tbody>
                         {shifts.map(sh => {
                           const disabled = isShiftPastForSelectedDate(sh, date);
+                          const availableSlots = sh.slots?.filter(s => s.status === "AVAILABLE").length || 0;
                           return (
                           <tr key={sh.id}>
                             <td>{sh.shift}</td>
                             <td>{sh.startTime || ""}</td>
                             <td>{sh.endTime || ""}</td>
                             <td>
+                              <div className="mb-1">
+                                <small className="text-muted">{availableSlots} slot còn lại</small>
+                              </div>
                               <Button
                                 size="sm"
                                 variant={selectedShift?.id === sh.id ? "primary" : (disabled ? "outline-secondary" : "outline-primary")}
-                                disabled={disabled}
-                                onClick={() => { if (!disabled) setSelectedShift(sh); }}
+                                disabled={disabled || availableSlots === 0}
+                                onClick={() => { if (!disabled && availableSlots > 0) setSelectedShift(sh); }}
                               >
-                                {disabled ? "Đã qua" : (selectedShift?.id === sh.id ? "Đã chọn" : "Chọn ca")}
+                                {disabled ? "Đã qua" : availableSlots === 0 ? "Hết slot" : (selectedShift?.id === sh.id ? "Đã chọn" : "Chọn ca")}
                               </Button>
                             </td>
                           </tr>

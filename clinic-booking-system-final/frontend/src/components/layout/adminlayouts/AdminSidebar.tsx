@@ -22,6 +22,9 @@ const Icon = {
   groupHealth: (
     <svg width="18" height="18" viewBox="0 0 24 24"><path d="M16 11a3 3 0 100-6 3 3 0 000 6zM8 11a3 3 0 100-6 3 3 0 000 6zm0 2c-2.67 0-8 1.34-8 4v3h16v-3c0-2.66-5.33-4-8-4zm8 0c-.33 0-.68.02-1.03.06C16.83 14.13 18 15.35 18 17v3h6v-3c0-2.66-5.33-4-8-4z" fill="currentColor"/></svg>
   ),
+  statistics: (
+    <svg width="18" height="18" viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zM9 17H7v-7h2v7zm4 0h-2V7h2v10zm4 0h-2v-4h2v4z" fill="currentColor"/></svg>
+  ),
 };
 
 export default function AdminSidebar() {
@@ -65,6 +68,10 @@ export default function AdminSidebar() {
           <Nav.Link as={NavLink} to="/admin/group-health" className="item">
             <span className="icon">{Icon.groupHealth}</span>
             Group Health
+          </Nav.Link>
+          <Nav.Link as={NavLink} to="/admin/statistics/clinical-history" className="item">
+            <span className="icon">{Icon.statistics}</span>
+            Thống kê
           </Nav.Link>
         </Nav>
       </div>

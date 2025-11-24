@@ -1,0 +1,380 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8" />
+    <title>Báo cáo – Lịch sử khám bệnh của Bác sĩ (Tổng quan)</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: "Times New Roman", "Times-Roman", serif;
+            font-size: 10pt;
+            line-height: 1.4;
+            color: #333;
+            padding: 20px;
+        }
+
+        @page {
+            margin: 2cm;
+        }
+
+        .report-header {
+            width: 100%;
+            margin-bottom: 10px;
+        }
+
+        .report-header td {
+            vertical-align: top;
+            font-size: 10pt;
+        }
+
+        .report-header .clinic-title {
+            font-weight: bold;
+            text-align: center;
+            text-transform: uppercase;
+        }
+
+        .report-header .nation-title {
+            text-align: center;
+            font-weight: bold;
+            text-transform: uppercase;
+        }
+
+        .report-header .nation-subtitle {
+            text-align: center;
+        }
+
+        .report-date {
+            margin-top: 10px;
+            text-align: right;
+            font-style: italic;
+        }
+
+        .report-title-block {
+            text-align: center;
+            margin: 25px 0 20px;
+        }
+
+        .report-title-block .main-title {
+            font-size: 14pt;
+            font-weight: bold;
+            text-transform: uppercase;
+        }
+
+        .report-title-block .sub-title {
+            font-size: 12pt;
+            font-weight: bold;
+            margin-top: 5px;
+            text-transform: uppercase;
+        }
+
+        .report-title-block .period-label {
+            margin-top: 3px;
+            font-size: 10pt;
+            color: #666;
+        }
+
+        .section {
+            margin-bottom: 20px;
+            page-break-inside: avoid;
+        }
+
+        .section-title {
+            font-size: 12pt;
+            font-weight: bold;
+            margin-bottom: 8px;
+        }
+
+        .section-title span {
+            text-transform: uppercase;
+        }
+
+        .summary-cards {
+            display: table;
+            width: 100%;
+            border-spacing: 8px;
+            margin-bottom: 10px;
+        }
+
+        .card {
+            display: table-cell;
+            padding: 8px;
+            border: 1px solid #999;
+            border-radius: 3px;
+            text-align: center;
+            vertical-align: top;
+        }
+
+        .card-label {
+            font-size: 9pt;
+            color: #555;
+            margin-bottom: 4px;
+        }
+
+        .card-value {
+            font-size: 14pt;
+            font-weight: bold;
+            color: #0066cc;
+        }
+
+        .card-note {
+            font-size: 8pt;
+            color: #777;
+            margin-top: 3px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 9pt;
+            margin-bottom: 10px;
+        }
+
+        table th {
+            background-color: #0066cc;
+            color: #fff;
+            padding: 6px 5px;
+            text-align: left;
+            font-weight: bold;
+        }
+
+        table td {
+            padding: 5px;
+            border: 1px solid #ddd;
+        }
+
+        table tr:nth-child(even) {
+            background-color: #f9f9f9;
+        }
+
+        .text-right {
+            text-align: right;
+        }
+
+        .text-center {
+            text-align: center;
+        }
+
+        .note {
+            font-size: 8pt;
+            color: #666;
+            font-style: italic;
+        }
+
+        .signature-block {
+            margin-top: 25px;
+            width: 100%;
+        }
+
+        .signature-block td {
+            width: 50%;
+            text-align: center;
+            font-size: 9pt;
+        }
+
+        .signature-name {
+            margin-top: 50px;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+<!-- Quốc hiệu – Tiêu ngữ – CS KCB -->
+<table class="report-header">
+    <tr>
+        <td style="width: 40%;">
+            <div class="clinic-title">CS KCB CLINIC BOOKING</div>
+        </td>
+        <td style="width: 60%;">
+            <div class="nation-title">Cộng hòa xã hội chủ nghĩa Việt Nam</div>
+            <div class="nation-subtitle">Độc lập – Tự do – Hạnh phúc</div>
+        </td>
+    </tr>
+</table>
+
+<div class="report-date">
+    <span>Đà Nẵng</span>,
+    ngày <span th:text="${reportDay}">[ngày]</span>
+    tháng <span th:text="${reportMonth}">[tháng]</span>
+    năm <span th:text="${reportYear}">[năm]</span>
+</div>
+
+<!-- Tiêu đề báo cáo -->
+<div class="report-title-block">
+    <div class="main-title">Báo cáo</div>
+    <div class="sub-title">Lịch sử khám bệnh của Bác sĩ</div>
+    <div class="sub-title">Tổng quan toàn hệ thống</div>
+    <div class="period-label" th:text="${periodLabel}">Năm 2025</div>
+</div>
+
+<!-- I. Thông tin chung -->
+<div class="section">
+    <div class="section-title"><span>I. Thông tin chung</span></div>
+    <p>- Phạm vi: Toàn bộ bác sĩ thuộc hệ thống trong kỳ báo cáo.</p>
+    <p>- Kỳ thống kê: <span th:text="${periodLabel}">Năm 2025</span>.</p>
+    <p>- Số lượng bác sĩ tham gia khám bệnh: <strong th:text="${totalDoctors}">0</strong> bác sĩ.</p>
+</div>
+
+<!-- II. Thống kê tổng quan hệ thống -->
+<div class="section">
+    <div class="section-title"><span>II. Thống kê tổng quan hệ thống</span></div>
+
+    <div class="summary-cards">
+        <div class="card">
+            <div class="card-label">Tổng lượt khám đã thực hiện</div>
+            <div class="card-value" th:text="${#numbers.formatDecimal(totalConsultations, 0, 0)}">0</div>
+            <div class="card-note">Bao gồm khám cá nhân và bệnh nhân khám nhóm</div>
+        </div>
+        <div class="card">
+            <div class="card-label">Tổng bệnh nhân</div>
+            <div class="card-value" th:text="${#numbers.formatDecimal(totalUniquePatients, 0, 0)}">0</div>
+            <div class="card-note">
+                Mỗi bệnh nhân chỉ tính 1 lần trong kỳ
+                <span th:if="${totalGroupPatients > 0}">
+                    <br/>(Trong đó: <span th:text="${#numbers.formatDecimal(totalGroupPatients, 0, 0)}">0</span> bệnh nhân khám nhóm)
+                </span>
+            </div>
+        </div>
+        <div class="card">
+            <div class="card-label">Bệnh nhân mới</div>
+            <div class="card-value" th:text="${#numbers.formatDecimal(totalNewPatients, 0, 0)}">0</div>
+            <div class="card-note">
+                Chiếm
+                <span th:text="${totalUniquePatients > 0 ? #numbers.formatDecimal((totalNewPatients * 100.0) / totalUniquePatients, 1, 1) : '-'}">0.0</span>%
+                tổng bệnh nhân
+                <span th:if="${totalGroupPatients > 0}">
+                    <br/>(Trong đó: <span th:text="${#numbers.formatDecimal(totalGroupPatients, 0, 0)}">0</span> bệnh nhân khám nhóm)
+                </span>
+            </div>
+        </div>
+        <div class="card">
+            <div class="card-label">TB lượt khám/BS</div>
+            <div class="card-value"
+                 th:text="${totalDoctors > 0 ? #numbers.formatDecimal((totalConsultations * 1.0) / totalDoctors, 1, 1) : '-'}">0.0</div>
+            <div class="card-note">Trong toàn bộ kỳ báo cáo</div>
+        </div>
+    </div>
+
+    <!-- Nếu có breakdown theo tháng -->
+    <div class="section" th:if="${data != null and data.consultationsByMonth != null and !data.consultationsByMonth.isEmpty()}">
+        <div class="section-title" style="font-size: 11pt; margin-top: 5px;">1. Phân bố lượt khám theo tháng</div>
+        <table>
+            <thead>
+            <tr>
+                <th>Tháng</th>
+                <th class="text-right">Số lượt khám</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="monthEntry : ${data.consultationsByMonth}">
+                <td th:text="${monthEntry.key}">2025-01</td>
+                <td class="text-right" th:text="${monthEntry.value}">0</td>
+            </tr>
+            </tbody>
+        </table>
+        <div class="note">
+            Ghi chú: bảng trên thể hiện xu hướng khối lượng khám bệnh của toàn hệ thống theo từng tháng trong kỳ.
+        </div>
+    </div>
+
+    <!-- Nếu có phân bố tuổi & giới tính -->
+    <div class="section" th:if="${data != null and data.ageGroupBreakdown != null and data.genderBreakdown != null}">
+        <div class="section-title" style="font-size: 11pt; margin-top: 5px;">2. Cơ cấu bệnh nhân</div>
+        
+        <!-- Bảng Nhóm tuổi -->
+        <table style="margin-bottom: 15px;">
+            <thead>
+            <tr>
+                <th>Nhóm tuổi</th>
+                <th class="text-right">Số lượng</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="ageEntry : ${data.ageGroupBreakdown}">
+                <td th:text="${ageEntry.key}">0-16</td>
+                <td class="text-right" th:text="${ageEntry.value}">0</td>
+            </tr>
+            </tbody>
+        </table>
+        
+        <!-- Bảng Giới tính -->
+        <table>
+            <thead>
+            <tr>
+                <th>Giới tính</th>
+                <th class="text-right">Số lượng</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="genderEntry : ${data.genderBreakdown}">
+                <td th:text="${genderEntry.key == 'Male' ? 'Nam' : (genderEntry.key == 'Female' ? 'Nữ' : genderEntry.key)}">Nam</td>
+                <td class="text-right" th:text="${genderEntry.value}">0</td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- III. Chi tiết theo chuyên khoa và bác sĩ -->
+<div class="section">
+    <div class="section-title"><span>III. Thống kê theo bác sĩ</span></div>
+    <p>Bảng dưới đây thể hiện khối lượng khám bệnh và bệnh nhân của từng bác sĩ trong hệ thống.</p>
+
+    <table>
+        <thead>
+        <tr>
+            <th>Chuyên khoa</th>
+            <th>Bác sĩ</th>
+            <th class="text-right">Tổng ca</th>
+            <th class="text-center">Cá nhân / Nhóm</th>
+            <th class="text-center">Bệnh nhân (Mới/Cũ)</th>
+            <th class="text-right">TB/ngày</th>
+            <th class="text-right">Thời lượng TB (phút)</th>
+            <th class="text-right">Tỉ lệ không khám (%)</th>
+            <th class="text-right">Tăng trưởng</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="item : ${data.items}">
+            <td th:text="${item.specialtyName != null ? item.specialtyName : '-'}">Chuyên khoa</td>
+            <td th:text="${item.doctorName}">Bác sĩ</td>
+            <td class="text-right" th:text="${#numbers.formatDecimal(item.totalConsultations, 0, 0)}">0</td>
+            <td class="text-center">
+                <span th:text="${#numbers.formatDecimal(item.individualConsultationsCount != null ? item.individualConsultationsCount : 0, 0, 0)}">0</span>
+                /
+                <span th:text="${#numbers.formatDecimal(item.groupPatientsCount != null ? item.groupPatientsCount : 0, 0, 0)}">0</span>
+            </td>
+            <td class="text-center">
+                <span th:text="${#numbers.formatDecimal(item.uniquePatients, 0, 0)}">0</span>
+                (<span th:text="${#numbers.formatDecimal(item.newPatientsCount != null ? item.newPatientsCount : 0, 0, 0)}">0</span> mới
+                /
+                <span th:text="${#numbers.formatDecimal((item.uniquePatients - (item.newPatientsCount != null ? item.newPatientsCount : 0)), 0, 0)}">0</span> cũ)
+            </td>
+            <td class="text-right" th:text="${item.averageConsultationsPerDay != null ? #numbers.formatDecimal(item.averageConsultationsPerDay, 1, 1) : '-'}">0.0</td>
+            <td class="text-right" th:text="${item.avgConsultationDuration != null ? #numbers.formatDecimal(item.avgConsultationDuration, 1, 1) : '-'}">0.0</td>
+            <td class="text-right" th:text="${item.nonVisitedRate != null ? #numbers.formatDecimal(item.nonVisitedRate, 1, 1) + '%' : '-'}">0%</td>
+            <td class="text-right">
+                <span th:if="${item.consultationGrowthRate != null and item.consultationGrowthRate > 0}">+</span>
+                <span th:text="${item.consultationGrowthRate != null ? #numbers.formatDecimal(item.consultationGrowthRate, 1, 1) + '%' : '-'}">0%</span>
+            </td>
+        </tr>
+        </tbody>
+    </table>
+</div>
+
+<!-- Chữ ký -->
+<table class="signature-block">
+    <tr>
+        <td></td>
+        <td>
+            <div><strong>Người lập báo cáo</strong></div>
+            <div class="signature-name" th:text="${createdBy != null ? createdBy : '[Họ tên]'}">[Họ tên]</div>
+        </td>
+    </tr>
+</table>
+</body>
+</html>
