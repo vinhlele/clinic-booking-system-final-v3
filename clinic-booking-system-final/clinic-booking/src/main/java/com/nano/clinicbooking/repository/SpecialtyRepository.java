@@ -11,4 +11,5 @@ public interface SpecialtyRepository extends JpaRepository<Specialty,Long> {
 
     List<Specialty> findByNameIn(List<String> names);
 
+    boolean existsByName(String name);
 }
