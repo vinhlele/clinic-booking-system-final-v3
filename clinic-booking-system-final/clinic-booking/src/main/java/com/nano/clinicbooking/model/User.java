@@ -3,6 +3,8 @@ package com.nano.clinicbooking.model;
 import jakarta.persistence.*;
 import lombok.*;
 
+import java.time.LocalDateTime;
+
 /**
  * ✅ Lớp cơ sở cho tất cả loại người dùng:
  * Admin, Doctor, Patient, Receptionist
@@ -38,6 +40,8 @@ public class User {
     @Column(nullable = false)
     private String userType; // "Admin", "Doctor", "Patient", "Receptionist"
 
+    @Column(name = "created_at", nullable = true)
+    private LocalDateTime createdAt = LocalDateTime.now();
 
     // Các field sau chỉ được sử dụng cho Doctor (các subclass khác không dùng)
     @Transient

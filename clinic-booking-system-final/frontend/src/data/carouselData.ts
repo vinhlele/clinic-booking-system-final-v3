@@ -3,20 +3,18 @@ export type Slide = {
   alt: string;
 };
 
-import banner1 from '../assets/banner.jpg';
-import banner2 from '../assets/banner2.png';
-import banner3 from '../assets/banner3.png';
+// Sử dụng ảnh từ public/picture/banner/
 export const carouselData: Slide[] = [
   {
-    src: banner1,
-    alt: 'Đặt lịch khám trực tuyến'
+    src: '/picture/banner/bannertrangchu.jpg',
+    alt: 'Đặt lịch khám trực tuyến - Phòng khám chất lượng cao'
   },
   {
-    src: banner2,
-    alt: 'Đặt lịch khám trực tuyến'
+    src: '/picture/banner/bannertrangchu2.png',
+    alt: 'Đội ngũ bác sĩ chuyên nghiệp - Chăm sóc sức khỏe toàn diện'
   },
   {
-    src: banner3,
-    alt: 'Đặt lịch khám trực tuyến'
+    src: '/picture/banner/bannertrangchu3.jpg',
+    alt: 'Dịch vụ y tế uy tín - Đồng hành cùng sức khỏe của bạn'
   }
 ];

@@ -15,39 +15,48 @@ const slotLabel: Record<typeof slotOrder[number], string> = {
 };
 
 /** ====== Date helpers (tuần bắt đầu từ Thứ 2) ====== */
-function getISOWeekStart(date = new Date()) {
-  const d = new Date(date);
-  const day = d.getDay(); // 0..Sun, 1..Mon
-  const diff = (day === 0 ? -6 : 1) - day; // về thứ 2
+// Parse ISO date string (yyyy-mm-dd) to local Date object (tránh timezone issues)
+function parseISODate(isoStr: string): Date {
+  const [year, month, day] = isoStr.split('-').map(Number);
+  return new Date(year, month - 1, day, 0, 0, 0, 0);
+}
+
+function getISOWeekStart(date: Date | string = new Date()) {
+  const d = typeof date === 'string' ? parseISODate(date) : new Date(date);
+  const day = d.getDay(); // 0..Sun, 1..Mon, ..., 6..Sat
+  // Tính số ngày cần lùi để về thứ 2
+  // Nếu là Chủ nhật (0): lùi 6 ngày
+  // Nếu là Thứ 2 (1): không lùi (0)
+  // Nếu là Thứ 3 (2): lùi 1 ngày
+  // ...
+  // Nếu là Thứ 7 (6): lùi 5 ngày
+  const diff = day === 0 ? -6 : 1 - day;
   d.setDate(d.getDate() + diff);
   d.setHours(0, 0, 0, 0);
   return d;
 }
+
 function formatDM(date: Date) {
   const dd = String(date.getDate()).padStart(2, "0");
   const mm = String(date.getMonth() + 1).padStart(2, "0");
   return `${dd}/${mm}`;
 }
+
 function toISO(date: Date) {
   const y = date.getFullYear();
   const m = String(date.getMonth() + 1).padStart(2, "0");
   const d = String(date.getDate()).padStart(2, "0");
   return `${y}-${m}-${d}`;
 }
-function addDays(iso: string, days: number) {
-  const d = new Date(iso);
-  d.setDate(d.getDate() + days);
-  return toISO(d);
-}
-function prevWeek(iso: string) {
-  return addDays(iso, -7);
-}
-function nextWeek(iso: string) {
-  return addDays(iso, 7);
-}
 
 /** ====== Types (nội bộ) ====== */
 type AppointmentItem = { id: number; time?: string; patient?: string; status?: string };
+type SlotKey = typeof slotOrder[number];
+type ShiftGrid = Record<SlotKey, Record<string, DoctorShift | undefined>>;
+type UnknownRecord = Record<string, unknown>;
+
+const isRecord = (value: unknown): value is UnknownRecord =>
+  typeof value === "object" && value !== null;
 
 /** ====== Component ====== */
 export default function DoctorShifts() {
@@ -73,8 +82,8 @@ export default function DoctorShifts() {
   }, []);
 
   // Tính header 7 ngày (Thứ 2 → CN)
-  const baseDate = useMemo(() => new Date(dateStr), [dateStr]);
-  const monday = useMemo(() => getISOWeekStart(baseDate), [baseDate]);
+  // Parse dateStr trực tiếp để tránh timezone issues
+  const monday = useMemo(() => getISOWeekStart(dateStr), [dateStr]);
 
   const headers = useMemo(() => {
     const list: { iso: string; label: string }[] = [];
@@ -95,8 +104,11 @@ export default function DoctorShifts() {
 
   // Lập lưới shifts theo tuần (slot x day)
   const grid = useMemo(() => {
-    const map: Record<string, Record<string, DoctorShift | undefined>> = {};
-    for (const slot of slotOrder) map[slot] = {} as any;
+    const map: ShiftGrid = {
+      MORNING: {},
+      AFTERNOON: {},
+      EVENING: {},
+    };
 
     const startISO = headers[0]?.iso;
     const endISO = headers[6]?.iso;
@@ -151,20 +163,39 @@ export default function DoctorShifts() {
         visible.map(async (s) => {
           try {
             const res = await http.get(`/appointments/by-shift/${s.id}`);
-            const arr = Array.isArray(res.data?.data)
+            const raw = Array.isArray(res.data?.data)
               ? res.data.data
               : Array.isArray(res.data)
               ? res.data
               : [];
+            const arr = Array.isArray(raw) ? (raw as unknown[]) : [];
             // map & sort theo time
-            const items: AppointmentItem[] = (arr || [])
-              .map((a: any) => ({
-                id: Number(a.id),
-                time: (a.appointmentTime || a.time || "").slice(0, 5),
-                patient: a.patientName || a.patient?.fullName || a.patient,
-                status: a.status,
-              }))
-              .sort((a: AppointmentItem, b: AppointmentItem) => (a.time || "").localeCompare(b.time || ""));
+            const items: AppointmentItem[] = [];
+            for (const entry of arr) {
+              if (!isRecord(entry)) continue;
+              const patientSource = entry.patient;
+              const patientName =
+                typeof entry.patientName === "string"
+                  ? entry.patientName
+                  : typeof patientSource === "string"
+                  ? patientSource
+                  : (isRecord(patientSource) && typeof patientSource.fullName === "string"
+                      ? patientSource.fullName
+                      : undefined);
+              const timeValue =
+                typeof entry.appointmentTime === "string"
+                  ? entry.appointmentTime
+                  : typeof entry.time === "string"
+                  ? entry.time
+                  : "";
+              items.push({
+                id: Number(entry.id ?? 0),
+                time: timeValue.slice(0, 5),
+                patient: patientName,
+                status: typeof entry.status === "string" ? entry.status : undefined,
+              });
+            }
+            items.sort((a, b) => (a.time || "").localeCompare(b.time || ""));
             return [String(s.id), items] as [string, AppointmentItem[]];
           } catch {
             return [String(s.id), []] as [string, AppointmentItem[]];
@@ -272,22 +303,7 @@ export default function DoctorShifts() {
                       <td key={h.iso} className="cell">
                         {it ? (
                           <div className="cell-inner">
-                            {/* Thông tin khung giờ của ca (nếu muốn hiển thị) */}
-                            {/* <div className="slot-time">{it.startTime?.slice(0,5)} - {it.endTime?.slice(0,5)}</div> */}
-                            <div className="appt-list">
-                              {apps.length > 0 ? (
-                                apps.map((a) => (
-                                  <AppointmentChip
-                                    key={a.id}
-                                    time={a.time}
-                                    patient={a.patient}
-                                    status={a.status}
-                                  />
-                                ))
-                              ) : (
-                                <span className="cell-empty">—</span>
-                              )}
-                            </div>
+                            <ShiftChip shift={it} appointments={apps} />
                           </div>
                         ) : (
                           <span className="cell-empty">—</span>
@@ -306,6 +322,33 @@ export default function DoctorShifts() {
 }
 
 /** ====== Small atom ====== */
+function ShiftChip({ shift, appointments }: { shift: DoctorShift; appointments: AppointmentItem[] }) {
+  return (
+    <div className="shift-chip">
+      <div className="shift-chip-header">
+        <span className="shift-chip-badge">Đã đăng ký</span>
+        <div className="shift-chip-meta">
+        </div>
+        {shift.note && <span className="shift-chip-note">{shift.note}</span>}
+      </div>
+      <div className="shift-chip-body">
+        {appointments.length > 0 ? (
+          appointments.map((a) => (
+            <AppointmentChip
+              key={a.id}
+              time={a.time}
+              patient={a.patient}
+              status={a.status}
+            />
+          ))
+        ) : (
+          <span className="cell-placeholder">Chưa có lịch hẹn</span>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function AppointmentChip({
   time,
   patient,

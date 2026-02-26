@@ -13,6 +13,13 @@ public class UserEventResponse {
     private Long userId;
     private Long eventId;
     private String eventName;
+    private String userFullName;
+    private String userEmail;
+    private String userPhone;
+    private String eventDescription;
+    private String eventLocation;
+    private LocalDateTime eventStart;
+    private LocalDateTime eventEnd;
     private LocalDateTime registeredAt;
     private String status;
 }

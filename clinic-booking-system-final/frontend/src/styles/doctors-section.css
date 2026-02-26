@@ -5,18 +5,21 @@
 
 .doctors-section__top {
   display: flex;
-  justify-content: space-between;
+  justify-content: center;
   align-items: center;
-  margin-bottom: 24px;
+  margin-bottom: 48px;
   gap: 16px;
   flex-wrap: wrap;
 }
 
 .doctors-section__title {
   margin: 0;
-  font-size: 28px;
+  font-size: 32px;
   font-weight: 700;
-  color: #0f172a;
+  color: #007bff;
+  text-align: center;
+  text-transform: uppercase;
+  width: 100%;
 }
 
 .doctors-section__controls {
@@ -80,23 +83,25 @@
 }
 
 .doctors-section__image-wrapper {
-  width: 100%;
-  padding-top: 62%;
+  width: 150px;
+  height: 150px;
+  margin: 0 auto 20px;
+  border-radius: 50%;
+  overflow: hidden;
   position: relative;
   background: linear-gradient(145deg, #e0f2fe, #eff6ff);
+  flex-shrink: 0;
 }
 
 .doctors-section__image {
-  position: absolute;
-  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
 
 .doctors-section__image-placeholder {
-  position: absolute;
-  inset: 0;
+  width: 100%;
+  height: 100%;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -109,37 +114,102 @@
 .doctors-section__card-body {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  align-items: center;
+  padding: 30px 20px !important;
+  text-align: center;
+}
+
+.doctors-section__info {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
 }
 
 .doctors-section__name {
-  font-size: 20px;
-  font-weight: 600;
-  color: #0f172a;
+  font-size: 22px;
+  font-weight: 700;
+  color: #007bff;
+  margin: 0;
+  margin-bottom: 4px;
 }
 
 .doctors-section__degree {
-  font-size: 15px;
-  color: #64748b !important;
+  font-size: 14px;
+  color: #6c757d !important;
   margin: 0;
+  order: -1;
 }
 
 .doctors-section__specialty {
   font-size: 15px;
-  color: #1f2937;
-  margin-bottom: 16px;
+  color: #adb5bd;
+  margin: 0;
+  margin-bottom: 20px;
 }
 
+.doctors-section__actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 8px;
+  width: 100%;
+}
+
+/* Nút viền xanh: "Xem thông tin" */
+.doctors-section__view-btn {
+  padding: 10px 22px !important;
+  border-radius: 999px !important;
+  border: 1px solid #2563eb !important;
+  background: #ffffff !important;
+  color: #2563eb !important;
+  font-size: 14px !important;
+  font-weight: 500 !important;
+  cursor: pointer;
+  box-shadow: 0 10px 25px rgba(37, 99, 235, 0.25) !important;
+  transition: all 0.2s ease !important;
+  white-space: nowrap;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  box-sizing: border-box !important;
+  height: auto !important;
+  min-height: auto !important;
+  max-height: none !important;
+  flex: none !important;
+  width: auto !important;
+}
+
+.doctors-section__view-btn:hover {
+  background: #eff6ff !important;
+}
+
+/* Nút xanh đặc: "Đặt lịch" */
 .doctors-section__book-btn {
-  align-self: stretch;
-  padding: 10px 14px;
-  border-radius: 10px;
-  font-weight: 600;
-  transition: transform 0.2s ease;
+  padding: 10px 26px !important;
+  border-radius: 999px !important;
+  border: none !important;
+  background: #2563eb !important;
+  color: #ffffff !important;
+  font-size: 14px !important;
+  font-weight: 600 !important;
+  cursor: pointer;
+  box-shadow: 0 10px 25px rgba(37, 99, 235, 0.45) !important;
+  transition: all 0.2s ease !important;
+  white-space: nowrap;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  box-sizing: border-box !important;
+  height: auto !important;
+  min-height: auto !important;
+  max-height: none !important;
+  flex: none !important;
+  width: auto !important;
 }
 
 .doctors-section__book-btn:hover:not(:disabled) {
-  transform: translateY(-1px);
+  background: #1d4ed8 !important;
 }
 
 .doctors-section__book-btn:disabled {
@@ -158,6 +228,15 @@
   .doctors-section__nav-btn {
     width: 40px;
     height: 40px;
+  }
+
+  .doctors-section__actions {
+    flex-direction: column;
+  }
+
+  .doctors-section__view-btn,
+  .doctors-section__book-btn {
+    width: 100%;
   }
 }
 

@@ -15,7 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/v1/doctors")
+@RequestMapping("/doctors")
 @RequiredArgsConstructor
 public class DoctorController {
     private final DoctorRepository doctorRepo;
@@ -56,6 +56,7 @@ public class DoctorController {
         dto.setDegree(d.getDegree());
         dto.setDescription(d.getDescription());
         dto.setExperience(d.getExperience());
+        dto.setConsultationFee(d.getConsultationFee());
         if (d.getSpecialty() != null) {
             dto.setSpecialtyId(d.getSpecialty().getId());
             dto.setSpecialtyName(d.getSpecialty().getName());

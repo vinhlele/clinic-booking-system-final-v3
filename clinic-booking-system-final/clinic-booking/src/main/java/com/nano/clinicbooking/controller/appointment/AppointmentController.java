@@ -10,6 +10,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
+import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
@@ -17,11 +18,13 @@ import java.time.LocalDate;
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/v1/appointments")
+@RequestMapping("/appointments")
 @RequiredArgsConstructor
 public class  AppointmentController {
 
     private final IAppointmentService appointmentService;
+    private final SimpMessagingTemplate messagingTemplate;
+
 
 
     @PreAuthorize("hasAnyAuthority('Patient','Admin')")
@@ -34,6 +37,29 @@ public class  AppointmentController {
         var created = appointmentService.createAppointment(body, patientId, specialtyId, doctorId);
         var dto = appointmentService.getAppointmentById(created.getId());
         return ResponseEntity.ok(new ApiResponse("Appointment created", dto));
+    }
+
+    // 🏥 Receptionist: Đặt lịch cho bệnh nhân walk-in (chưa có tài khoản)
+    @PreAuthorize("hasAnyAuthority('Receptionist','Admin')")
+    @PostMapping("/create-walkin")
+    public ResponseEntity<ApiResponse> createWalkIn(
+            @RequestBody com.nano.clinicbooking.dto.request.WalkInAppointmentRequest body,
+            @RequestParam Long specialtyId,
+            @RequestParam(required=false) Long doctorId) {
+        var created = appointmentService.createWalkInAppointment(body, specialtyId, doctorId);
+        var dto = appointmentService.getAppointmentById(created.getId());
+        return ResponseEntity.ok(new ApiResponse("Walk-in appointment created", dto));
+    }
+
+    // 👨‍⚕️ Doctor: Tạo follow-up appointment từ appointment đã completed
+    @PreAuthorize("hasAnyAuthority('Doctor','Admin')")
+    @PostMapping("/create-followup")
+    public ResponseEntity<ApiResponse> createFollowUp(
+            @RequestParam Long originalAppointmentId,
+            @RequestParam Long newShiftId) {
+        var created = appointmentService.createFollowUpAppointment(originalAppointmentId, newShiftId);
+        var dto = appointmentService.getAppointmentById(created.getId());
+        return ResponseEntity.ok(new ApiResponse("Follow-up appointment created", dto));
     }
 
     @PreAuthorize("hasAnyAuthority('Admin','Receptionist')")
@@ -94,7 +120,7 @@ public class  AppointmentController {
     }
 
     /** 🟡 RECEPTIONIST — Check-in bệnh nhân */
-    @PreAuthorize("hasAnyAuthority('Receptionist','Admin')")
+    @PreAuthorize("hasAnyAuthority('Receptionist','Admin', 'Patient')")
     @PutMapping("/checkin/{id}")
     public ResponseEntity<ApiResponse> checkIn(@PathVariable Long id) {
         AppointmentDto dto = appointmentService.changeStatus(id, AppointmentStatus.CHECKED_IN, null);
@@ -120,8 +146,9 @@ public class  AppointmentController {
 
     @PreAuthorize("hasAnyAuthority('Receptionist','Patient')")
     @PutMapping("/cancel/{id}")
-    public ResponseEntity<ApiResponse> cancelAppointment(@PathVariable Long id) {
-        AppointmentDto dto = appointmentService.changeStatus(id, AppointmentStatus.CANCELLED, null);
+    public ResponseEntity<ApiResponse> cancelAppointment(HttpServletRequest req, @PathVariable Long id) {
+        Long actorId = (Long) req.getAttribute("userId");
+        AppointmentDto dto = appointmentService.changeStatus(id, AppointmentStatus.CANCELLED, actorId);
         return ResponseEntity.ok(new ApiResponse("Appointment canceled", dto));
     }
 
@@ -184,7 +211,7 @@ public class  AppointmentController {
         return ResponseEntity.ok(new ApiResponse("Appointments for this shift", list));
     }
 
-//Lễ tân
+    //Lễ tân
 // 🗓️ Lễ tân xem toàn bộ cuộc hẹn trong ngày
     @PreAuthorize("hasAnyAuthority('Admin','Receptionist')")
     @GetMapping("/by-date")
@@ -195,18 +222,16 @@ public class  AppointmentController {
         return ResponseEntity.ok(new ApiResponse("Appointments for " + date, list));
     }
 
-        // 👨‍⚕️ Bác sĩ xem lịch hẹn của mình trong ngày
-        @PreAuthorize("hasAnyAuthority('Receptionist','Admin')")
-        @GetMapping("/by-doctor/{doctorId}")
-        public ResponseEntity<ApiResponse> getAppointmentsByDoctorAndDate(
-                @PathVariable Long doctorId,
-                @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+    // 👨‍⚕️ Bác sĩ xem lịch hẹn của mình trong ngày
+    @PreAuthorize("hasAnyAuthority('Receptionist','Admin')")
+    @GetMapping("/by-doctor/{doctorId}")
+    public ResponseEntity<ApiResponse> getAppointmentsByDoctorAndDate(
+            @PathVariable Long doctorId,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
 
-            var list = appointmentService.getAppointmentsByDoctorAndDate(doctorId, date);
-            return ResponseEntity.ok(new ApiResponse("Appointments for doctor " + doctorId + " on " + date, list));
-        }
-
-
+        var list = appointmentService.getAppointmentsByDoctorAndDate(doctorId, date);
+        return ResponseEntity.ok(new ApiResponse("Appointments for doctor " + doctorId + " on " + date, list));
+    }
 
 
 

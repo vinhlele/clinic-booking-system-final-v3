@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Button, Card, Dropdown, DropdownButton, Form, Spinner } from "react-bootstrap";
+import { Card, Dropdown, DropdownButton, Form, Spinner } from "react-bootstrap";
 import { fetchShiftsInWeek, type AdminShift } from "../../api/shift";
 import { fetchSpecialties, type Specialty } from "../../api/specialty";
 import "../../styles/shift.css";
@@ -12,31 +12,38 @@ const slotLabel: Record<typeof slotOrder[number], string> = {
   EVENING: "Evening (18:00 - 21:00)",
 };
 
-function getISOWeekStart(date = new Date()) {
-  const d = new Date(date);
-  const day = d.getDay();
-  const diff = (day === 0 ? -6 : 1) - day; // Monday as start
+// Parse ISO date string (yyyy-mm-dd) to local Date object (tránh timezone issues)
+function parseISODate(isoStr: string): Date {
+  const [year, month, day] = isoStr.split('-').map(Number);
+  return new Date(year, month - 1, day, 0, 0, 0, 0);
+}
+
+function getISOWeekStart(date: Date | string = new Date()) {
+  const d = typeof date === 'string' ? parseISODate(date) : new Date(date);
+  const day = d.getDay(); // 0..Sun, 1..Mon, ..., 6..Sat
+  // Tính số ngày cần lùi để về thứ 2
+  // Nếu là Chủ nhật (0): lùi 6 ngày
+  // Nếu là Thứ 2 (1): không lùi (0)
+  // Nếu là Thứ 3 (2): lùi 1 ngày
+  // ...
+  // Nếu là Thứ 7 (6): lùi 5 ngày
+  const diff = day === 0 ? -6 : 1 - day;
   d.setDate(d.getDate() + diff);
   d.setHours(0, 0, 0, 0);
   return d;
 }
+
 function toISO(date: Date) {
-  return date.toISOString().slice(0, 10);
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
 }
+
 function formatDM(date: Date) {
   const dd = String(date.getDate()).padStart(2, "0");
   const mm = String(date.getMonth() + 1).padStart(2, "0");
   return `${dd}/${mm}`;
-}
-function prevWeek(iso: string) {
-  const d = new Date(iso);
-  d.setDate(d.getDate() - 7);
-  return toISO(d);
-}
-function nextWeek(iso: string) {
-  const d = new Date(iso);
-  d.setDate(d.getDate() + 7);
-  return toISO(d);
 }
 
 export default function AdminDoctorShifts() {
@@ -51,7 +58,8 @@ export default function AdminDoctorShifts() {
     fetchSpecialties().then(setSpecialties).catch(() => {});
   }, []);
 
-  const monday = useMemo(() => getISOWeekStart(new Date(dateStr)), [dateStr]);
+  // Parse dateStr trực tiếp để tránh timezone issues
+  const monday = useMemo(() => getISOWeekStart(dateStr), [dateStr]);
   const headers = useMemo(() => {
     const list: { iso: string; label: string }[] = [];
     for (let i = 0; i < 7; i++) {
@@ -88,15 +96,18 @@ export default function AdminDoctorShifts() {
   }, [items, currentSpecId, specialties]);
 
   const grid = useMemo(() => {
-    const map: Record<string, Record<string, AdminShift[]>> = {
+    const map: Record<typeof slotOrder[number], Record<string, AdminShift[]>> = {
       MORNING: {},
       AFTERNOON: {},
       EVENING: {},
-    } as any;
+    };
+    const normalizeSlot = (value: string | undefined): typeof slotOrder[number] => {
+      if (value === "AFTERNOON" || value === "EVENING") return value;
+      return "MORNING";
+    };
     for (const it of filtered) {
       const date = it.date;
-      const slot = it.shiftType as any;
-      if (!map[slot]) map[slot] = {};
+      const slot = normalizeSlot(it.shiftType);
       if (!map[slot][date]) map[slot][date] = [];
       map[slot][date].push(it);
     }

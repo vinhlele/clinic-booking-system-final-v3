@@ -11,7 +11,7 @@ import java.security.Principal;
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/v1/vouchers")
+@RequestMapping("/vouchers")
 @RequiredArgsConstructor
 public class UserVoucherController {
 

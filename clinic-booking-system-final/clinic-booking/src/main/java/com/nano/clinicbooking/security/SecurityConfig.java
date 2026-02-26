@@ -1,5 +1,6 @@
 package com.nano.clinicbooking.security;
 
+import com.nano.clinicbooking.service.login.CustomOidcUserService;
 import com.nano.clinicbooking.service.login.FacebookOAuth2UserService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
@@ -61,21 +62,60 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
 
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+
+                        .requestMatchers("/ws/**").permitAll()
                         //  Cho phép public các API đăng nhập / đăng ký
-                        .requestMatchers("/api/v1/auth/**").permitAll()
-                        
+                        .requestMatchers("/auth/**").permitAll()
+
                         //  Cho phép OAuth2 callback
                         .requestMatchers("/login/oauth2/code/**").permitAll()
-                        .requestMatchers("/api/v1/auth/oauth2/user-info").authenticated()
-                        .requestMatchers("/api/v1/auth/oauth2/logout").permitAll()
+                        .requestMatchers("/auth/oauth2/user-info").authenticated()
+                        .requestMatchers("/auth/oauth2/logout").permitAll()
 
                         //  Cho phép tạo admin lần đầu (không cần token)
-                        .requestMatchers("/api/v1/admin/register-admin").permitAll()
+                        .requestMatchers("/auth/register-admin").permitAll()
 
                         // Cho phép GET danh sách chuyên khoa (hiển thị công khai)
-                        .requestMatchers(HttpMethod.GET, "/api/v1/specialties/all").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/specialties/all").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/public/specialties/**").permitAll()
 
+                        //  Cho phép chatbot  cần đăng nhập
+                        .requestMatchers(HttpMethod.POST, "/chat/ask").authenticated()
+                        // Cho phép tạo payment URL (cần đăng nhập)
+                        .requestMatchers(HttpMethod.GET, "/payment/create").authenticated()
+                        // Cho phép VNPay callback (public)
+                        .requestMatchers(HttpMethod.GET, "/payment/vnpay-return").permitAll()
+                        // Cho phép FE hiển thị ảnh công khai
+                        .requestMatchers(HttpMethod.GET, "/images/**").permitAll()
+                        //  Chỉ dang nhap được phép post
+                        .requestMatchers(HttpMethod.POST,   "/images/**").authenticated()
+                        //  Chỉ dang nhap  được phép put
+                        .requestMatchers(HttpMethod.PUT,    "/images/**").authenticated()
+                        //  Chỉ dang nhap được phép delete
+                        .requestMatchers(HttpMethod.DELETE, "/images/**").authenticated()
                         //  Các request khác yêu cầu JWT hợp lệ
+                        //  Cho phép toàn bộ RSS dang nhao moi tao duoc
+                        .requestMatchers("/rss-sources/**").authenticated()
+                        .requestMatchers("/rss-sources/import/**").authenticated()
+                        .requestMatchers("/rss-sources/feed/**").authenticated()
+                        // FE đọc tin tức
+                        .requestMatchers(HttpMethod.GET, "/rss-sources/news/**").authenticated()
+
+                        // Cho phép tất cả roles xem events và vouchers
+                        .requestMatchers(HttpMethod.GET, "/events/**").authenticated()                        .requestMatchers(HttpMethod.POST, "/events/**").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/vouchers/**").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/vouchers/**").authenticated()
+
+                        // Cho phép authenticated users truy cập group health endpoints
+                        .requestMatchers(HttpMethod.GET, "/group-health/**").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/group-health/**").authenticated()
+                        // Admin group health endpoints
+                        .requestMatchers(HttpMethod.GET, "/admin/group-health/**").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/admin/group-health/**").authenticated()
+                        // Doctor group health endpoints
+                        .requestMatchers(HttpMethod.GET, "/doctor/group-health/**").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/doctor/group-health/**").authenticated()
+
                         .anyRequest().authenticated()
                 )
                 .oauth2Login(oauth -> oauth
@@ -101,7 +141,7 @@ public class SecurityConfig {
                                 })
                 )
                 .logout(logout -> logout
-                        .logoutUrl("/api/v1/auth/oauth2/logout")
+                        .logoutUrl("/auth/oauth2/logout")
                         .deleteCookies("JSESSIONID")
                         .invalidateHttpSession(true)
                         .clearAuthentication(true)
@@ -109,8 +149,11 @@ public class SecurityConfig {
                             res.setStatus(200);
                         })
                 )
+
+
                 .httpBasic(httpBasic -> httpBasic.disable())
                 .formLogin(form -> form.disable());
+
 
 
 

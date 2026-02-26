@@ -18,4 +18,7 @@ public class UserUpdateRequest {
     // Thêm field specialtyId để update specialty của doctor
     private Long specialtyId;
 
+    // Thêm field consultationFee để update phí khám của doctor
+    private Double consultationFee;
+
 }

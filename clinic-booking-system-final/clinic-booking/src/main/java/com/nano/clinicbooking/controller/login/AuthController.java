@@ -6,6 +6,7 @@ import com.nano.clinicbooking.dto.request.LoginRequest;
 import com.nano.clinicbooking.dto.request.RegistrationRequest;
 import com.nano.clinicbooking.dto.response.ApiResponse;
 import com.nano.clinicbooking.security.JwtService;
+import com.nano.clinicbooking.service.email.send_register.AiEmailService;
 import com.nano.clinicbooking.service.user.UserService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -15,7 +16,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.Map;
 
 @RestController
-@RequestMapping("/api/v1/auth")
+@RequestMapping("/auth")
 @RequiredArgsConstructor
 @CrossOrigin
 public class AuthController {
@@ -24,7 +25,6 @@ public class AuthController {
     private final JwtService jwtService;
     private final UserService userService;
     private final PasswordEncoder passwordEncoder;
-
     // 🟢 1️⃣ Đăng ký bệnh nhân (Public)
     // Mặc định userType = "Patient"
     @PostMapping("/register")
@@ -60,6 +60,19 @@ public class AuthController {
             // 1️⃣ Tìm user theo email
             User user = userRepository.findByEmail(login.getEmail())
                     .orElseThrow(() -> new RuntimeException("Invalid email or password"));
+
+            // 2) Nếu tài khoản đã bị khóa -> trả mã 423 LOCKED + thông báo rõ ràng
+            if (Boolean.FALSE.equals(user.getIsEnable())) {
+                return ResponseEntity.status(423) // HttpStatus.LOCKED
+                        .body(new ApiResponse(
+                                "Tài khoản của bạn đã bị khóa (ví dụ: hủy lịch quá 3 lần). Vui lòng liên hệ Admin để mở khóa.",
+                                Map.of(
+                                        "banned", true,
+                                        "userId", user.getId(),
+                                        "email", user.getEmail(),
+                                        "reason", "Vi phạm chính sách (ví dụ: hủy lịch nhiều lần)" // tuỳ bạn muốn hiển thị gì
+                                )));
+            }
 
             // 2️⃣ Kiểm tra password (mã hoá BCrypt)
             if (!passwordEncoder.matches(login.getPassword(), user.getPassword())) {

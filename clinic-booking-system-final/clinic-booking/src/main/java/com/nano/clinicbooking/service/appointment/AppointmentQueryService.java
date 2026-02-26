@@ -20,20 +20,6 @@ public class AppointmentQueryService {
     private final AppointmentRepository appointmentRepo;
     private final AppointmentMapper appointmentMapper;
 
-    // Helper method to map Appointment to AppointmentDto with doctorId
-    // Made public so other services can reuse this mapping logic
-    public AppointmentDto mapToDto(Appointment appointment) {
-        AppointmentDto dto = mapper.map(appointment, AppointmentDto.class);
-        // Set doctorId if doctor exists
-        if (appointment.getDoctor() != null) {
-            dto.setDoctorId(appointment.getDoctor().getId());
-        } else if (appointment.getShift() != null && appointment.getShift().getDoctor() != null) {
-            // Fallback: get doctorId from shift
-            dto.setDoctorId(appointment.getShift().getDoctor().getId());
-        }
-        return dto;
-    }
-
     @Transactional(readOnly = true)
     public AppointmentDto getAppointmentById(Long id) {
         Appointment app = appointmentRepo.findWithAllById(id)

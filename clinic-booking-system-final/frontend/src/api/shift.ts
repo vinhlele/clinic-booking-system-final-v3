@@ -2,6 +2,15 @@ import { http } from "./http";
 
 export type ShiftType = "MORNING" | "AFTERNOON" | "EVENING";
 
+export type DoctorShiftSlot = {
+  id: number;
+  startTime: string;
+  endTime: string;
+  status: string;
+  slotNumber?: number;
+  slotStatus?: string;
+};
+
 export type DoctorShift = {
   id: number;
   date: string; // ISO yyyy-mm-dd
@@ -12,13 +21,14 @@ export type DoctorShift = {
   note?: string;
   doctorId?: number;
   doctorName?: string;
-  slots?: Array<{
-    id: number;
-    startTime: string;
-    endTime: string;
-    status: string;
-    slotNumber?: number;
-  }>;
+  availableSlots?: number;
+  shiftType?: ShiftType | string;
+  name?: ShiftType | string;
+  start?: string;
+  end?: string;
+  start_time?: string;
+  end_time?: string;
+  slots?: DoctorShiftSlot[];
 };
 
 export type AdminShift = {
@@ -39,14 +49,23 @@ export type CreateShiftPayload = {
   repeatCount?: number; // 0..3
 };
 
-function pickArray<T = any>(data: any): T[] {
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function pickArray<T>(data: unknown): T[] {
   if (Array.isArray(data)) return data as T[];
-  if (Array.isArray(data?.data)) return data.data as T[];
-  if (Array.isArray(data?.items)) return data.items as T[];
+  if (isRecord(data)) {
+    if (Array.isArray(data.data)) return data.data as T[];
+    if (Array.isArray(data.items)) return data.items as T[];
+  }
   return [];
 }
-function pickObject<T = any>(data: any): T {
-  if (data?.data && typeof data.data === "object") return data.data as T;
+
+function pickObject<T>(data: unknown): T {
+  if (isRecord(data) && isRecord(data.data)) {
+    return data.data as T;
+  }
   return data as T;
 }
 
@@ -66,16 +85,14 @@ export async function fetchShiftsInWeek(startISO: string, endISO: string): Promi
   return pickArray<AdminShift>(res.data);
 }
 
-/** GET /api/v1/shifts/by-doctor/{doctorId}?date=YYYY-MM-DD */
+/** GET /shifts/by-doctor/{doctorId}?date=YYYY-MM-DD */
 export async function fetchShiftsByDoctorAndDate(doctorId: number | string, dateISO: string): Promise<DoctorShift[]> {
   const res = await http.get(`/shifts/by-doctor/${doctorId}?date=${encodeURIComponent(dateISO)}`);
   return pickArray<DoctorShift>(res.data);
 }
 
-/** GET /api/v1/shifts/by-date?date=YYYY-MM-DD - Lấy tất cả shifts trong ngày (Receptionist/Admin) */
+/** GET /shifts/by-date?date=YYYY-MM-DD - Lấy tất cả shifts trong ngày (Receptionist/Admin) */
 export async function fetchAllShiftsByDate(dateISO: string): Promise<DoctorShift[]> {
   const res = await http.get(`/shifts/by-date?date=${encodeURIComponent(dateISO)}`);
   return pickArray<DoctorShift>(res.data);
 }
-
-

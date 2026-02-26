@@ -18,4 +18,7 @@ public interface IUserService {
     void deleteById(Long userId);
 
     List<UserDto> getAllUsers();
+
+    List<UserDto> getAllDisabledUsers();
+
 }

@@ -5,14 +5,23 @@ import RequireRole from './_guards/RequireRole';
 // Pages dùng chung (guest + patient)
 import PublicLayout from '../components/common/PublicLayout';
 import Home from '../pages/guest/Home';
-import Login from '../pages/Login';
-import Register from '../pages/Register';
-import Appointment from '../pages/guest/Appointment';
-import OAuth2Callback from '../pages/OAuth2Callback';
+import Login from '../pages/authentication/Login';
+import Register from '../pages/authentication/Register';
+import ForgotPassword from '../pages/authentication/ForgotPassword';
+import ResetPassword from '../pages/authentication/ResetPassword';
+import Appointment from '../pages/appointments/Appointment';
+import { AppointmentProvider } from '../contexts/AppointmentContext';
+import OAuth2Callback from '../pages/authentication/OAuth2Callback';
 import RegisterAdmin from '../pages/admin/RegisterAdmin';
 
 // Trang patient
-import Profile from '../components/user/Profile';
+import PatientLayout from '../components/layout/patientlayouts/PatientLayout';
+import PatientProfile from '../components/patient/PatientProfile';
+import PatientAppointments from '../pages/patient/PatientAppointments';
+import PatientHistory from '../pages/patient/PatientHistory';
+import PatientEvents from '../pages/patient/PatientEvents';
+import PatientVouchers from '../pages/patient/PatientVouchers';
+import GroupHealthRegistrationPage from '../pages/patient/GroupHealthRegistrationPage';
 
 //Trang bị lỗi
 import NotFound from '../components/errors/NotFound';
@@ -26,6 +35,11 @@ import AdminSpecialty from '../pages/admin/AdminSpecialty';
 import AdminReceptionist from '../pages/admin/AdminReceptionist';
 import AdminCreateUser from '../pages/admin/AdminCreateUser';
 import AdminDoctorShifts from '../pages/admin/AdminDoctorShifts';
+import AdminEvents from '../pages/admin/AdminEvents';
+import AdminVouchers from '../pages/admin/AdminVouchers';
+import AdminGroupHealth from '../pages/admin/AdminGroupHealth';
+import AdminGroupHealthAnalyze from '../pages/admin/AdminGroupHealthAnalyze';
+import AdminNews from '../pages/admin/AdminNews';
 //Trang doctor
 import DoctorLayout from '../components/layout/doctorlayouts/DoctorLayout';
 import DoctorDashboard from '../pages/doctor/DoctorDashboard';
@@ -33,11 +47,22 @@ import DoctorShifts from '../pages/doctor/DoctorShifts';
 import CreateShift from '../pages/doctor/CreateShift';
 import DoctorAppointment from '../pages/doctor/DoctorAppointment';
 import AddPrescription from '../pages/doctor/AddPrescription';
+import DoctorGroupHealth from '../pages/doctor/DoctorGroupHealth';
 //Trang receptionist
 import RecepLayout from '../components/layout/receplayouts/RecepLayout';
 import RecepShift from '../pages/receptionist/RecepShift';
 import RecepDashboard from '../pages/receptionist/RecepDashboard';
 import RecepAppointment from '../pages/receptionist/RecepAppointment';
+import RecepEvents from '../pages/receptionist/RecepEvents';
+import RecepVouchers from '../pages/receptionist/RecepVouchers';
+import Doctors from '../pages/guest/Doctors';
+import Services from '../pages/guest/Services';
+import AboutPage from '../pages/guest/About';
+import SpecialtyDetail from '../pages/guest/SpecialtyDetail';
+import NewsList from '../pages/guest/NewsList';
+import NewsDetail from '../pages/guest/NewsDetail';
+import PaymentResult from '../pages/payment/PaymentResult';
+import PaymentRedirect from '../pages/payment/PaymentRedirect';
 
 
 
@@ -48,16 +73,40 @@ export default function AppRoutes() {
       {/* Guest/public */}
       <Route element={<PublicLayout />}>
         <Route path="/" element={<Home />} />
+        <Route path="/doctors" element={<Doctors />} />
+        <Route path="/services" element={<Services />} />
+        <Route path="/about" element={<AboutPage />} />
+        <Route path="/specialty/:id" element={<SpecialtyDetail />} />
+        <Route path="/news" element={<NewsList />} />
+        <Route path="/news/:id" element={<NewsDetail />} />
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
+        <Route path="/forgot-password" element={<ForgotPassword />} />
+        <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="/admin/register-admin" element={<RegisterAdmin />} />
         <Route path="/oauth2/callback" element={<OAuth2Callback />} />
+        <Route path="/payment-result" element={<PaymentResult />} />
+        <Route path="/payment-redirect" element={<PaymentRedirect />} />
       
         {/* Patient-only */}
         <Route element={<RequireAuth />}>
           <Route element={<RequireRole allow={['Patient']} />}>
-            <Route path="/users/me" element={<Profile />} />
-            <Route path="/appointment" element={<Appointment />} />
+            <Route element={<PatientLayout />}>
+              <Route path="/patient/profile" element={<PatientProfile />} />
+              <Route path="/patient/appointments" element={<PatientAppointments />} />
+              <Route path="/patient/history" element={<PatientHistory />} />
+              <Route path="/patient/events" element={<PatientEvents />} />
+              <Route path="/patient/vouchers" element={<PatientVouchers />} />
+            </Route>
+            <Route
+              path="/appointment"
+              element={
+                <AppointmentProvider>
+                  <Appointment />
+                </AppointmentProvider>
+              }
+            />
+            <Route path="/group-health" element={<GroupHealthRegistrationPage />} />
           </Route>
         </Route>
       </Route>
@@ -68,17 +117,22 @@ export default function AppRoutes() {
           <Route element={<AdminLayout />}>
             <Route path="/admin/dashboard" element={<AdminDashboard/>} />
             <Route path="/admin/doctors" element={<AdminDoctor />} />
-            <Route path="/doctors/by-specialty/:specialtyId" element={<AdminDoctor />} />
+            <Route path="/admin/doctors/by-specialty/:specialtyId" element={<AdminDoctor />} />
             <Route path="/admin/create-user" element={<AdminCreateUser />} />
-            <Route path="/doctors/:id" element={<AdminDoctor />} />
-            <Route path="/update-doctor/:id" element={<AdminDoctor />} />
+            <Route path="/admin/doctors/:id" element={<AdminDoctor />} />
+            <Route path="/admin/update-doctor/:id" element={<AdminDoctor />} />
             <Route path="/admin/receptionists" element={<AdminReceptionist />} />
-            <Route path="/receptionists/:id" element={<AdminReceptionist />} />
-            <Route path="/receptionists/update/:id" element={<AdminReceptionist />} />
+            <Route path="/admin/receptionists/:id" element={<AdminReceptionist />} />
+            <Route path="/admin/receptionists/update/:id" element={<AdminReceptionist />} />
             <Route path="/admin/specialties" element={<AdminSpecialty/>} />
-            <Route path="/specialties/create" element={<AdminSpecialty/>} />
-            <Route path="/specialties/update/:id" element={<AdminSpecialty />} />
+            <Route path="/admin/specialties/create" element={<AdminSpecialty/>} />
+            <Route path="/admin/specialties/update/:id" element={<AdminSpecialty />} />
             <Route path="/admin/shifts" element={<AdminDoctorShifts />} />
+            <Route path="/admin/events" element={<AdminEvents />} />
+            <Route path="/admin/vouchers" element={<AdminVouchers />} />
+            <Route path="/admin/group-health" element={<AdminGroupHealth />} />
+            <Route path="/admin/group-health/:id/analyze" element={<AdminGroupHealthAnalyze />} />
+            <Route path="/admin/news" element={<AdminNews />} />
           </Route>
         </Route>
       </Route>
@@ -94,6 +148,7 @@ export default function AppRoutes() {
             <Route path="/doctor/appointments" element={<DoctorAppointment />} />
             <Route path="/doctor/appointment/:id/prescription" element={<AddPrescription />} />
             <Route path="/doctor/patients" element={<DoctorDashboard />} />
+            <Route path="/doctor/group-health" element={<DoctorGroupHealth />} />
           </Route>
         </Route>
       </Route>
@@ -105,6 +160,8 @@ export default function AppRoutes() {
             <Route path="/receptionist/dashboard" element={<RecepDashboard />} />
             <Route path="/receptionist/shift" element={<RecepShift />} />
             <Route path="/receptionist/appointment" element={<RecepAppointment />} />
+            <Route path="/receptionist/events" element={<RecepEvents />} />
+            <Route path="/receptionist/vouchers" element={<RecepVouchers />} />
           </Route>
         </Route>
       </Route>

@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import { Button, Col, Form, Modal, Row, Spinner, Card } from "react-bootstrap";
+import { useEffect, useState } from "react";
+import { Button, Col, Form, Modal, Row, Card } from "react-bootstrap";
 import { useLocation, useNavigate } from "react-router-dom";
 import axios from "axios";
 import { http } from "../../api/http";
@@ -8,20 +8,73 @@ import { fetchSpecialties, type Specialty } from "../../api/specialty";
 type Gender = "Male" | "Female" | "Other";
 type UserType = "Doctor" | "Receptionist";
 
+type LocationState = {
+  from?: string;
+  defaultUserType?: UserType;
+};
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null;
+
 function getErrMsg(err: unknown): string {
   if (axios.isAxiosError(err)) {
-    const msg = (err.response?.data as any)?.message;
-    return msg ?? err.message ?? "Request failed";
+    const data = err.response?.data;
+    const message =
+      typeof data === "string"
+        ? data
+        : isRecord(data) && typeof data.message === "string"
+        ? (data.message as string)
+        : undefined;
+    return message ?? err.message ?? "Request failed";
   }
   if (err instanceof Error) return err.message;
-  try { return JSON.stringify(err); } catch { return "Unknown error"; }
+  try {
+    return JSON.stringify(err);
+  } catch {
+    return "Unknown error";
+  }
 }
+
+type BasePayload = {
+  fullName: string;
+  email: string;
+  phoneNumber?: string;
+  password: string;
+  gender: Gender;
+};
+
+type DoctorPayload = BasePayload & {
+  userType: "Doctor";
+  specialization: string;
+  degree?: string;
+  description?: string;
+  experience?: string;
+};
+
+type ReceptionistPayload = BasePayload & {
+  userType: "Receptionist";
+};
+
+type CreateUserPayload = DoctorPayload | ReceptionistPayload;
 
 export default function AdminCreateUser() {
   const navigate = useNavigate();
   const location = useLocation();
-  const fromPath = (location.state as any)?.from as string | undefined;
-  const defaultUserType = ((location.state as any)?.defaultUserType as UserType) || "Receptionist";
+
+  const state: LocationState | undefined =
+    (location.state && isRecord(location.state)
+      ? {
+          from: typeof location.state.from === "string" ? location.state.from : undefined,
+          defaultUserType:
+            location.state.defaultUserType === "Doctor" ||
+            location.state.defaultUserType === "Receptionist"
+              ? location.state.defaultUserType
+              : undefined,
+        }
+      : undefined) ?? undefined;
+
+  const fromPath = state?.from;
+  const defaultUserType = state?.defaultUserType ?? "Receptionist";
 
   // Specialties (for Doctor only)
   const [specialties, setSpecialties] = useState<Specialty[]>([]);
@@ -61,14 +114,15 @@ export default function AdminCreateUser() {
     setError("");
 
     if (!fullName.trim() || !email || !password) return;
-    const payload: any = {
+    const basePayload: BasePayload = {
       fullName: fullName.trim(),
       email,
-      phoneNumber,
+      phoneNumber: phoneNumber || undefined,
       password,
       gender,
-      userType,
     };
+
+    let payload: CreateUserPayload;
 
     if (userType === "Doctor") {
       const sp = specialties.find((s) => s.id === specialtyId);
@@ -76,10 +130,19 @@ export default function AdminCreateUser() {
         setError("Please select a specialty for doctor");
         return;
       }
-      payload.specialization = sp.name;
-      if (degree) payload.degree = degree;
-      if (description) payload.description = description;
-      if (experience) payload.experience = experience;
+      payload = {
+        ...basePayload,
+        userType: "Doctor",
+        specialization: sp.name,
+        degree: degree || undefined,
+        description: description || undefined,
+        experience: experience || undefined,
+      };
+    } else {
+      payload = {
+        ...basePayload,
+        userType: "Receptionist",
+      };
     }
 
     setSaving(true);

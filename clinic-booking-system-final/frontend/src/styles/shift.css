@@ -89,6 +89,78 @@
   font-size: 12px;
 }
 
+.shift-chip {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border: 1px solid rgba(22, 139, 217, 0.2);
+  background: rgba(22, 139, 217, 0.08);
+  border-radius: 10px;
+  padding: 10px 12px;
+  min-height: 100%;
+}
+
+.shift-chip-header {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.shift-chip-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #0f6cab;
+  background: rgba(22, 139, 217, 0.18);
+  border-radius: 999px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  width: fit-content;
+}
+
+.shift-chip-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 12px;
+  color: #425466;
+}
+
+.shift-chip-time {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.shift-chip-capacity {
+  background: rgba(15, 108, 171, 0.08);
+  padding: 0 6px;
+  border-radius: 6px;
+}
+
+.shift-chip-note {
+  font-size: 12px;
+  color: #334155;
+  background: rgba(51, 65, 85, 0.08);
+  border-radius: 6px;
+  padding: 2px 6px;
+  width: fit-content;
+  max-width: 100%;
+}
+
+.shift-chip-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.shift-chip .cell-placeholder {
+  font-size: 12px;
+  color: #6b7280;
+}
+
 /* ====== Appointment chip (color by status) ====== */
 .appt {
   display: flex;
@@ -117,6 +189,12 @@
   text-transform: uppercase;
   font-size: 10px;
   opacity: 0.8;
+}
+.appt-default {
+  border-color: #00ddff;
+  background: #fff;
+  max-width: 300px;
+  margin-bottom: 2px;
 }
 
 /* Status tones — map theo các trạng thái UI dùng thường gặp */

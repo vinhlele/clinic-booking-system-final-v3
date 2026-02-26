@@ -19,6 +19,8 @@ public class Doctor extends User {
     private Specialty specialty;
 
     private String degree;
+
+    @Column(columnDefinition = "TEXT")
     private String description;
     private String experience;
     private Boolean isVip = false;

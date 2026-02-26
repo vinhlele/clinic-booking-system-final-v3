@@ -1,7 +1,6 @@
 package com.nano.clinicbooking.dto.response;
 
 import com.nano.clinicbooking.enums.AppointmentStatus;
-import com.nano.clinicbooking.enums.AppointmentType;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -27,10 +26,12 @@ public class AppointmentDto {
 
     private String meetingUrl;
     private String joinCode;
-    private AppointmentType type;
 
     private List<PatientInfoDto> patients;
 
     private List<PrescriptionDto> prescriptions;
+
+    // Type: ONLINE hoặc OFFLINE (cho frontend hiển thị badge)
+    private String type;
 
 }

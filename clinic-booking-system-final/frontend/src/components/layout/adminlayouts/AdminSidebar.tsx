@@ -10,14 +10,17 @@ const Icon = {
   tag: (
     <svg width="18" height="18" viewBox="0 0 24 24"><path d="M20.59 13.41L11 3H3v8l9.59 9.59c.78.78 2.05.78 2.83 0l5.17-5.17c.78-.78.78-2.05 0-2.83zM6 8a2 2 0 110-4 2 2 0 010 4z" fill="currentColor"/></svg>
   ),
-  news: (
-    <svg width="18" height="18" viewBox="0 0 24 24"><path d="M4 4h13v12H4zM17 7h3v9a2 2 0 01-2 2H6v-2h11z" fill="currentColor"/></svg>
-  ),
   event: (
     <svg width="18" height="18" viewBox="0 0 24 24"><path d="M7 10h5v5H7z" fill="currentColor"/><path d="M19 4h-1V2h-2v2H8V2H6v2H5a2 2 0 00-2 2v12a2 2 0 002 2h14a2 2 0 002-2V6a2 2 0 00-2-2zm0 14H5V9h14v9z" fill="currentColor"/></svg>
   ),
   voucher: (
     <svg width="18" height="18" viewBox="0 0 24 24"><path d="M22 7h-7l-2-2-2 2H4a2 2 0 00-2 2v3a2 2 0 002 2h7l2 2 2-2h5a2 2 0 002-2V9a2 2 0 00-2-2z" fill="currentColor"/></svg>
+  ),
+  groupHealth: (
+    <svg width="18" height="18" viewBox="0 0 24 24"><path d="M16 11a3 3 0 100-6 3 3 0 000 6zM8 11a3 3 0 100-6 3 3 0 000 6zm0 2c-2.67 0-8 1.34-8 4v3h16v-3c0-2.66-5.33-4-8-4zm8 0c-.33 0-.68.02-1.03.06C16.83 14.13 18 15.35 18 17v3h6v-3c0-2.66-5.33-4-8-4z" fill="currentColor"/></svg>
+  ),
+  news: (
+    <svg width="18" height="18" viewBox="0 0 24 24"><path d="M4 4h13v12H4zM17 7h3v9a2 2 0 01-2 2H6v-2h11z" fill="currentColor"/></svg>
   ),
 };
 
@@ -51,10 +54,6 @@ export default function AdminSidebar() {
             <span className="icon">{Icon.tag}</span>
             Specialties
           </Nav.Link>
-          <Nav.Link as={NavLink} to="/admin/news" className="item">
-            <span className="icon">{Icon.news}</span>
-            News
-          </Nav.Link>
           <Nav.Link as={NavLink} to="/admin/events" className="item">
             <span className="icon">{Icon.event}</span>
             Event
@@ -62,6 +61,14 @@ export default function AdminSidebar() {
           <Nav.Link as={NavLink} to="/admin/vouchers" className="item">
             <span className="icon">{Icon.voucher}</span>
             Voucher
+          </Nav.Link>
+          <Nav.Link as={NavLink} to="/admin/group-health" className="item">
+            <span className="icon">{Icon.groupHealth}</span>
+            Group Health
+          </Nav.Link>
+          <Nav.Link as={NavLink} to="/admin/news" className="item">
+            <span className="icon">{Icon.news}</span>
+            News
           </Nav.Link>
         </Nav>
       </div>

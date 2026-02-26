@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { Button, Card, Col, Container, Form, Row, Stack, Table } from "react-bootstrap";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { fetchSpecialties, type Specialty } from "../../api/specialty";
-import { fetchDoctorsBySpecialty, type Doctor } from "../../api/doctor";
+import { fetchDoctorsBySpecialty, fetchDoctorById, type Doctor } from "../../api/doctor";
 import { http } from "../../api/http";
 import { fetchShiftsByDoctorAndDate } from "../../api/shift";
+import Banner from "../../components/home/Banner";
 
 type Gender = "Male" | "Female" | "Other";
 
@@ -49,17 +50,62 @@ function timeToMinutes(hhmmss?: string): number | null {
   if (Number.isNaN(h) || Number.isNaN(m)) return null;
   return h * 60 + m + (Number.isNaN(s) ? 0 : Math.floor(s / 60));
 }
+// Helper function to check if a shift can be booked based on current time
+function isShiftBookable(sh: Shift, dateISO: string): boolean {
+  const today = todayISO();
+  
+  // Nếu đặt ngày mai trở đi, cho phép đặt tất cả shifts
+  if (dateISO > today) {
+    return true;
+  }
+  
+  // Nếu đặt ngày hôm nay, chỉ cho đặt shift sau thời gian hiện tại
+  if (dateISO === today) {
+    const now = new Date();
+    const currentHour = now.getHours();
+    const currentMinute = now.getMinutes();
+    const currentTimeInMinutes = currentHour * 60 + currentMinute;
+    
+    // Lấy shift type từ shift
+    const shiftType = (sh.shift || "").toUpperCase();
+    
+    // Lấy start time từ shift
+    const startTimeStr = sh.startTime;
+    
+    if (startTimeStr) {
+      // Parse start time (format: "HH:mm" hoặc "HH:mm:ss")
+      const start = timeToMinutes(startTimeStr);
+      if (start != null) {
+        // Chỉ cho đặt nếu shift start time > current time
+        return start > currentTimeInMinutes;
+      }
+    }
+    
+    // Fallback: dựa vào shift type nếu không có startTime
+    if (shiftType === "MORNING") {
+      // MORNING: 08:00 - 12:00, chỉ cho đặt nếu hiện tại < 08:00
+      return currentTimeInMinutes < 8 * 60; // 480 minutes
+    } else if (shiftType === "AFTERNOON") {
+      // AFTERNOON: 13:00 - 17:00, chỉ cho đặt nếu hiện tại < 13:00
+      return currentTimeInMinutes < 13 * 60; // 780 minutes
+    } else if (shiftType === "EVENING") {
+      // EVENING: 18:00 - 21:00, chỉ cho đặt nếu hiện tại < 18:00
+      return currentTimeInMinutes < 18 * 60; // 1080 minutes
+    }
+  }
+  
+  // Nếu đặt ngày quá khứ, không cho đặt
+  return !isPastDate(dateISO);
+}
+
+// Legacy function for backward compatibility
 function isShiftPastForSelectedDate(sh: Shift, dateISO: string): boolean {
-  if (isPastDate(dateISO)) return true;
-  if (!isToday(dateISO)) return false;
-  const now = new Date();
-  const nowMinutes = now.getHours() * 60 + now.getMinutes();
-  const end = timeToMinutes(sh.endTime);
-  return end != null ? nowMinutes >= end : false;
+  return !isShiftBookable(sh, dateISO);
 }
 
 export default function Appointment() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const [step, setStep] = useState<number>(1);
   const [submitting, setSubmitting] = useState(false);
   const [agree, setAgree] = useState(false);
@@ -87,6 +133,24 @@ export default function Appointment() {
   const selectedDoctor = useMemo(() => doctors.find(d => String(d.id) === doctorId) || null, [doctors, doctorId]);
   const selectedSpecialty = useMemo(() => specialties.find(s => String(s.id) === specialtyId) || null, [specialties, specialtyId]);
 
+  // Read doctorId from URL params and auto-select doctor
+  useEffect(() => {
+    const urlDoctorId = searchParams.get("doctorId");
+    if (urlDoctorId && !doctorId) {
+      setDoctorId(urlDoctorId);
+      // Fetch doctor details to get specialtyId
+      fetchDoctorById(Number(urlDoctorId))
+        .then((doctor) => {
+          if (doctor.specialtyId) {
+            setSpecialtyId(String(doctor.specialtyId));
+          }
+        })
+        .catch(() => {
+          // If fetch fails, just set doctorId
+        });
+    }
+  }, [searchParams, doctorId]);
+
   useEffect(() => {
     fetchSpecialties().then(setSpecialties).catch(() => {});
   }, []);
@@ -94,11 +158,15 @@ export default function Appointment() {
   useEffect(() => {
     if (!specialtyId) {
       setDoctors([]);
-      setDoctorId("");
+      // Don't clear doctorId if it came from URL
+      const urlDoctorId = searchParams.get("doctorId");
+      if (!urlDoctorId) {
+        setDoctorId("");
+      }
       return;
     }
     fetchDoctorsBySpecialty(Number(specialtyId)).then(setDoctors).catch(() => setDoctors([]));
-  }, [specialtyId]);
+  }, [specialtyId, searchParams]);
 
   useEffect(() => {
     setShifts([]);
@@ -109,17 +177,25 @@ export default function Appointment() {
       setLoadingShifts(true);
       try {
         const arr = await fetchShiftsByDoctorAndDate(doctorId, date);
-        const normalized: Shift[] = (arr || []).map((raw: any) => ({
-          id: Number(raw.id),
-          date: raw.date || "",
-          shift: raw.shift || raw.shiftType || "",
-          startTime: raw.startTime,
-          endTime: raw.endTime,
-          slots: Array.isArray(raw.slots) ? raw.slots.map((s: any) => ({
-            id: Number(s.id), startTime: s.startTime, endTime: s.endTime, status: s.status || s.slotStatus || "AVAILABLE"
-          })) : [],
-        }));
-        setShifts(normalized);
+        const normalized: Shift[] = (arr || []).map((raw) => {
+          const shift = raw as { id?: number; date?: string; shift?: string; shiftType?: string; startTime?: string; endTime?: string; slots?: Array<{ id?: number; startTime?: string; endTime?: string; status?: string; slotStatus?: string }> };
+          return {
+            id: Number(shift.id ?? 0),
+            date: shift.date || "",
+            shift: shift.shift || shift.shiftType || "",
+            startTime: shift.startTime,
+            endTime: shift.endTime,
+            slots: Array.isArray(shift.slots) ? shift.slots.map((s) => ({
+              id: Number(s.id ?? 0), 
+              startTime: s.startTime || "", 
+              endTime: s.endTime || "", 
+              status: s.status || s.slotStatus || "AVAILABLE"
+            })) : [],
+          };
+        });
+        // Filter shifts based on current time (only allow shifts after current time for today)
+        const bookableShifts = normalized.filter((s) => isShiftBookable(s, date));
+        setShifts(bookableShifts);
       } catch {
         setShifts([]);
       } finally {
@@ -138,10 +214,13 @@ export default function Appointment() {
     if (!dob) errs.dob = "Vui lòng chọn ngày sinh";
     else {
       const today = new Date();
+      today.setHours(0, 0, 0, 0);
       const d = new Date(dob);
+      d.setHours(0, 0, 0, 0);
       const hundredYearsAgo = new Date(today.getFullYear() - 100, today.getMonth(), today.getDate());
-      const isSameDate = d.toDateString() === today.toDateString();
-      if (isSameDate || d < hundredYearsAgo || d > today) errs.dob = "Ngày sinh không hợp lệ";
+      if (d >= today || d < hundredYearsAgo) {
+        errs.dob = "Ngày sinh phải trước ngày hôm nay và không quá 100 năm";
+      }
     }
     return errs;
   }
@@ -156,6 +235,13 @@ export default function Appointment() {
     if (!canProceedStep2()) {
       return;
     }
+    
+    // Validate shift is bookable
+    if (selectedShift && !isShiftBookable(selectedShift, date)) {
+      alert("Không thể đặt lịch cho ca khám này. Vui lòng chọn ca khám sau thời gian hiện tại.");
+      return;
+    }
+    
     const token = localStorage.getItem("access_token");
     const user = JSON.parse(localStorage.getItem("user") || "{}");
     const role = user?.userType;
@@ -171,11 +257,11 @@ export default function Appointment() {
           { fullName, gender, phoneNumber, address, dob }
         ],
         shiftId: selectedShift!.id,
-      } as any;
+      } as unknown;
       const params = `?specialtyId=${encodeURIComponent(specialtyId)}&doctorId=${encodeURIComponent(doctorId)}`;
       await http.post(`/appointments/create${params}`, body);
       setStep(1);
-    } catch (e: any) {
+    } catch (e: unknown) {
     } finally {
       setSubmitting(false);
     }
@@ -190,7 +276,7 @@ export default function Appointment() {
         setFullName(me.fullName || "");
         const g = String(me.gender || "").toUpperCase();
         const mapped = g === "MALE" ? "Male" : g === "FEMALE" ? "Female" : g === "OTHER" ? "Other" : "";
-        setGender(mapped as any);
+        setGender(mapped as unknown);
         setPhoneNumber(me.phoneNumber || "");
         setAddress(me.address || "");
         setDob(me.dob || "");
@@ -207,8 +293,10 @@ export default function Appointment() {
   }, [date, shifts]);
 
   return (
-    <Container className="py-4">
-    <Row className="g-4">
+    <>
+      <Banner />
+      <Container className="py-4">
+      <Row className="g-4">
       <Col md={9}>
         <div className="mb-3">
           <Stack direction="horizontal" gap={2}>
@@ -269,9 +357,24 @@ export default function Appointment() {
                     <Form.Control
                       type="date"
                       value={dob}
+                      max={(() => {
+                        const yesterday = new Date();
+                        yesterday.setDate(yesterday.getDate() - 1);
+                        return yesterday.toISOString().split('T')[0];
+                      })()}
                       isInvalid={!!fieldErrors.dob && !!touched.dob}
                       onBlur={() => setTouched((t) => ({ ...t, dob: true }))}
-                      onChange={(e) => { setDob(e.target.value); if (!touched.dob) setTouched((t) => ({ ...t, dob: true })); }}
+                      onChange={(e) => {
+                        const selectedDate = new Date(e.target.value);
+                        const today = new Date();
+                        today.setHours(0, 0, 0, 0);
+                        selectedDate.setHours(0, 0, 0, 0);
+                        if (selectedDate >= today) {
+                          setFieldErrors((prev) => ({ ...prev, dob: "Ngày sinh phải trước ngày hôm nay" }));
+                        }
+                        setDob(e.target.value);
+                        if (!touched.dob) setTouched((t) => ({ ...t, dob: true }));
+                      }}
                     />
                     <Form.Control.Feedback type="invalid">{fieldErrors.dob}</Form.Control.Feedback>
                   </Form.Group>
@@ -474,5 +577,6 @@ export default function Appointment() {
       </Col>
     </Row>
     </Container>
+    </>
   );
 }
